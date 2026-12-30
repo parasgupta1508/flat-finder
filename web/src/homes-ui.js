@@ -68,7 +68,7 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
   const priceText = (h) => (h.price ? `${h.calc ? '~' : ''}${formatINR(h.price)}${h.deal === 'rent' ? '/mo' : ''}` : h.rate ? `${inr(h.rate)}/gaj` : 'Ask');
   function row(h) {
     const li = document.createElement('li');
-    const n = questions(h).length;
+    const n = questions(h, usual(h)).length;
     li.innerHTML = `<span class="nm"><i class="dot" style="background:${KIND_COLOR[h.kind]}"></i>${esc(homeTitle(h))}<small>${esc([sizeLabel(h), h.src === 'yt' ? `YouTube · ${h.dealer || 'dealer'}` : `Magicbricks · ${h.by || 'listing'}`, h.date].filter(Boolean).join(' · '))}</small>${n ? `<small class="warn">${n} thing${n > 1 ? 's' : ''} to ask</small>` : ''}</span><span class="tag match">${priceText(h)}${h.price && h.rate ? `<small>${inr(h.rate)}/gaj</small>` : ''}</span>`;
     li.tabIndex = 0;
     li.onclick = () => open(h);
@@ -119,7 +119,7 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
   };
   const table = (rows) => `<table class="facts">${rows.filter((r) => r[1]).map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
   function open(h, fly = true) {
-    const w = questions(h), n = h.around, a = h.area?.split(', ')[0], c = a && D.circle[a], m = a && D.plot_rates[a];
+    const w = questions(h, usual(h)), n = h.around, a = h.area?.split(', ')[0], c = a && D.circle[a], m = a && D.plot_rates[a];
     const plotish = h.deal === 'buy' && ['plot', 'house', 'farm'].includes(h.kind);
     openCard(`<div class="k row"><span>${h.src === 'yt' ? 'From a dealer’s YouTube video' : `Magicbricks, ${h.by || 'listing'}`}</span><button class="iconbtn" id="c-close" aria-label="Close">×</button></div>
       <h2>${esc(homeTitle(h))}</h2><div class="meta">${esc([h.area, h.city, h.km != null && `${h.km} km from the city centre`].filter(Boolean).join(' · '))}</div>
@@ -141,6 +141,9 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
     $('c-many').replaceChildren(...hs.sort(HOME_SORTS[sort]).slice(0, 60).map(row));
   }
   function mark(at) { getMap()?.getSource('home-sel')?.setData({ type: 'FeatureCollection', features: at ? [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: at } }] : [] }); }
+
+  // the middle asking rate for plots in a home's area
+  function usual(h) { const m = h.deal === 'buy' && h.area && D?.plot_rates[h.area.split(', ')[0]]; return m && m[0] >= 5 ? m[1] : null; }
 
   // ---------- map ----------
   const collection = () => ({ type: 'FeatureCollection', features: view !== 'homes' ? [] : list.filter((h) => h.lat).map((h) => ({ type: 'Feature', properties: { id: h.id, kind: h.kind }, geometry: { type: 'Point', coordinates: [h.lng, h.lat] } })) });
@@ -221,7 +224,7 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
   const caseRows = (cs) => `<ul class="cases">${cs.map((c) => `<li>${esc(c.address || 'No address given')}<small>Case ${esc(c.case)}${c.date ? `, order of ${day(c.date)}` : ''}</small></li>`).join('')}</ul>`;
   const CASE_NOTE = 'Pins mark the area, not the plot. MDDA may have settled some cases since. <a href="https://mddaonline.in/index.php/illegal-unauthorized-plotting/" target="_blank" rel="noopener">MDDA lists</a>';
   function newsList() {
-    $('h-projects').innerHTML = news.projects.map((p, i) => `<details class="np"><summary>${esc(p.name)} ${badge(p.status)}</summary>${projectBody(p)}${p.at ? `<button class="linkbtn" data-p="${i}">Show on the map</button>` : '<p class="fine">No route is public, so it is not on the map.</p>'}</details>`).join('');
+    $('h-projects').innerHTML = news.projects.map((p, i) => `<details class="np"><summary>${esc(p.name)} ${badge(p.status)}</summary>${projectBody(p)}${p.at ? `<button class="linkbtn" data-p="${i}">Show on the map</button>` : '<p class="fine">Its exact place is not public, so it is not on the map.</p>'}</details>`).join('');
     $('h-projects').querySelectorAll('[data-p]').forEach((b) => (b.onclick = async () => {
       const p = news.projects[b.dataset.p];
       $('land-projects').checked = true; await setNews();

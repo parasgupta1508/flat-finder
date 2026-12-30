@@ -29,9 +29,11 @@ export function warnings(h) {
 
 // Things to ask about a listing. Its exact spot is not public, so these speak about the 700 m around the area's centre.
 export const LIMITS = { low: 15, green: 15, home: 50 };
-export function questions(h) {
+export function questions(h, usual) {
   const w = [], a = h.around;
   if (h.odd) w.push('The price or size looks like a typing mistake.');
+  else if (h.kind === 'plot' && h.rate && usual && h.rate > usual * 4) w.push(`The rate is about ${Math.round(h.rate / usual)} times what plots usually ask in this area. Check the size and price.`);
+  else if (h.kind === 'plot' && h.rate && usual && h.rate < usual / 4) w.push('The rate is far below what plots usually ask in this area. Check the size, the papers and the road.');
   if (!a) return w;
   if (a.low > LIMITS.low) w.push(`${a.low}% of this area is low ground close to a river. Ask how far the river is.`);
   if (a.green > LIMITS.green) w.push(`${a.green}% of this area is forest, park, military or airport land on the map.`);

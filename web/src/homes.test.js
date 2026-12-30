@@ -101,3 +101,11 @@ describe('projects and MDDA cases', () => {
     for (const s of ['open', 'building', 'waiting', 'planned', 'disputed', 'dropped']) expect(STATUS[s]).toHaveLength(2);
   });
 });
+
+describe('a price far from the usual', () => {
+  it('is questioned only when it is several times off', () => {
+    const q = (rate) => questions({ kind: 'plot', deal: 'buy', rate }, 30000).length;
+    expect([q(30000), q(100000), q(200000), q(5000)]).toEqual([0, 0, 1, 1]);
+    expect(questions({ kind: 'plot', deal: 'buy', rate: 5000 })).toEqual([]);
+  });
+});

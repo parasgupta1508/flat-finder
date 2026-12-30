@@ -24,7 +24,7 @@ def test_a_village_wins_over_the_road_or_tehsil_beside_it():
     assert at("Bullawala Tarkol Road, Doiwala, Dehradun") == "Bullawala"
     assert at("Near Jeet Market, Kidduwala, Raipur Road, Dehradun") == "Kidduwala"
     assert at("Fatehpur Taanda, Majrigrant, Tehsil Doiwala, Dehradun") == "Mazri Grant"
-    assert at("Beside UPES, Kandoli, Dehradun") == "Bidholi"  # not the Kandoli inside the city
+    assert at("Beside UPES, Kandoli, Dehradun") == "Kandhauli"  # not the Kandoli inside the city
 
 
 def test_a_place_with_a_namesake_elsewhere_stays_off_the_map():

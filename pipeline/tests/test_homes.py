@@ -61,3 +61,8 @@ def test_public_homes_file_has_no_private_fields():
     d = json.loads(f.read_text(encoding="utf-8"))
     assert not {"seller", "company", "seller_id", "phones", "emails"} & {k for x in d["items"] for k in x}
     assert not [t for x in d["items"] for t in (x.get("title") or "", x.get("dealer") or "") if re.search(r"(?:\d[\s-]?){9,}", t)]
+
+
+def test_a_video_about_kandoli_means_the_village_near_upes():
+    p = b.right_places({"Kandoli": (30.34, 78.07), "Kandhauli": (30.377, 77.957), "Kalyanpur": (30.465, 77.766), "Thano": (30.2, 78.2)})
+    assert p["Kandoli"] == (30.377, 77.957) and "Kalyanpur" not in p and p["Thano"] == (30.2, 78.2)

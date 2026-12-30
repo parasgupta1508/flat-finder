@@ -101,6 +101,12 @@ def from_magicbricks(L):
                "date": x["posted"], "by": {"Owner": "owner", "Agent": "agent", "Builder": "builder"}.get(x["seller_type"]), "url": x["url"]}
 
 
+def right_places(places):
+    """The portal knows one place for each name. Dealers' videos use two of those names for somewhere else."""
+    # the Kandoli in videos is the village near UPES, not the one inside the city; which Kalyanpur is meant is not clear
+    return {**{k: v for k, v in places.items() if k != "Kalyanpur"}, "Kandoli": places["Kandhauli"]}
+
+
 def from_youtube(P, places):
     for p in P:
         kind = YT_KINDS[p["kind"]]
@@ -111,7 +117,7 @@ def from_youtube(P, places):
             r = p["price"] / (s / 9)
             rate = round(r) if 3000 <= r <= 300000 else None
         yield {"id": "y" + p["id"], "src": "yt", "kind": kind, "deal": "rent" if p["deal"] == "Rent" else "buy", "bhk": p["bhk"], "price": p["price"] or (round(rate * s / 9) if rate and s and kind == "plot" else None), "calc": 1 if not p["price"] and rate and s and kind == "plot" else None, "rate": rate,
-               "plot": s if kind != "flat" else None, "built": s if kind == "flat" else None, "raw": f"{p['size']:g} {p['unit']}" if p["size"] and not s else None, "road_ft": p["road_ft"], "facing": p["facing"], "title": clean_title(p["title"]), "area": ", ".join(p["areas"][:2]) or None, "lat": at and round(at[0], 3), "lng": at and round(at[1], 3),
+               "plot": s if kind != "flat" else None, "built": s if kind == "flat" else None, "raw": f"{p['size']:g} {p['unit']}" if p["size"] and not s else None, "road_ft": p["road_ft"], "facing": p["facing"], "title": clean_title(p["title"]), "area": ", ".join(p["areas"][:2]).replace("Kandoli", "Kandoli (near UPES)") or None, "lat": at and round(at[0], 3), "lng": at and round(at[1], 3),
                "date": p["date"], "by": "dealer", "dealer": clean_title(p["channel"]) or None, "rera": 1 if p["rera"] else None, "url": p["url"]}
 
 
@@ -158,7 +164,7 @@ def main(city, yt=None):
     if yt:
         sys.path.insert(0, str(pathlib.Path(yt).parent.parent))
         from extract import LL
-        items += from_youtube(json.loads(pathlib.Path(yt).read_text(encoding="utf-8")), LL)
+        items += from_youtube(json.loads(pathlib.Path(yt).read_text(encoding="utf-8")), right_places(LL))
     items = [x for x in items if not x["lat"] or (s <= x["lat"] <= n and w <= x["lng"] <= e)]
     items = dedupe(items)
     land = Land(ROOT / "cache" / "gov" / "facts.npz")
