@@ -109,6 +109,34 @@ def parse_project_page(html):
     }
 
 
+def parse_project_base(html):
+    """The fields a list-page card normally supplies, read from the project page itself (cities with no list page)."""
+    state = _json_after(html, "window.SERVER_PRELOADED_STATE_") or {}
+    pdd = state.get("projectDetailData") or {}
+    mob = pdd.get("prjMobileBean") or {}
+    info, det = mob.get("infoBean") or {}, mob.get("detailBean") or {}
+    acres = re.match(r"([\d.]+)\s*Acre", str(det.get("projArea") or det.get("area") or ""), re.I)
+    images, seen = [], set()
+    for im in mob.get("projectImages") or []:
+        src = (im or {}).get("src") or ""
+        if "/mbimages/project/" in src and "Floor-Plan" not in src and src not in seen:
+            seen.add(src)
+            images.append({"thumb": src, "full": src})
+    return {
+        "name": (info.get("projectName") or "").strip(),
+        "developer": info.get("devName"),
+        "locality": info.get("lmtDName") or info.get("localityName"),
+        "city": info.get("cityName"),
+        "pincode": det.get("pincode"),
+        "possession": det.get("possdateStr"),
+        "acres": float(acres.group(1)) if acres else None,
+        "price_min": _num(info.get("minSalePrice")),
+        "price_max": _num(info.get("maxSalePrice")),
+        "type_codes": [t.strip() for t in str(det.get("propertyTypeCode") or "").split(",") if t.strip()],
+        "images": images[:8],
+    }
+
+
 def parse_unit_info(raw):
     """'2 , 10002 , 1484  Sq-ft | ...' -> [{bhk, sqft, kind}]; entries without a size are dropped."""
     units = []

@@ -69,6 +69,8 @@ def crawl_projects():
         html = fetch(p["url"])
         try:
             detail = mb_parse.parse_project_page(html) if html else {}
+            if html and not p.get("name"):  # index came from the sitemap, so there is no card
+                p = {**mb_parse.parse_project_base(html), **p}
         except Exception as e:
             print("  parse failed", p["url"], e, flush=True)
             detail = {}

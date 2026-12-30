@@ -64,10 +64,10 @@ describe('buy and rent', () => {
     expect(priceFor(s, 'rent', [])).toMatchObject({ value: 70000, estimated: false, bhk: 3 });
     expect(priceFor(s, 'buy', [4])).toMatchObject({ value: 4e7, estimated: true, basis: 'x' });
   });
-  it('rent budget filters on monthly rent; unknown price never excludes', () => {
+  it('rent budget filters on monthly rent; unknown price is "not checked", never excluded', () => {
     expect(matchSociety(s, crit({ mode: 'rent', maxRent: 60000 }))).toBe('no');
     expect(matchSociety(s, crit({ mode: 'rent', maxRent: 75000 }))).toBe('match');
-    expect(matchSociety(soc(), crit({ mode: 'rent', maxRent: 10000 }))).toBe('match');
+    expect(matchSociety(soc(), crit({ mode: 'rent', maxRent: 10000 }))).toBe('unknown');
   });
   it('formats rupees', () => {
     expect(formatINR(41500000)).toBe('₹4.15 Cr');
@@ -137,4 +137,14 @@ describe('flagged prices', () => {
     const s = { prices: { 3: { rent: { median: 960000, n: 1 }, rent_est: { value: 90100, basis: 'yield' }, flags: { rent: 'typo' } } } };
     expect(priceFor(s, 'rent', [3])).toMatchObject({ value: 90100, estimated: true });
   });
+});
+
+it('uses known BHKs when there is no unit table, and never calls an unpriced society within budget', () => {
+  const base = { name: 'X', kind: 'apartment', unit_types: [], amenities: [], nearby: {}, bhks: [2], prices: { 2: { buy: { median: 7e6, n: 1 } } } };
+  const c = { ...DEFAULT_CRITERIA, bhk: [2], maxPrice: 8e6 };
+  expect(matchSociety(base, c)).toBe('match');
+  expect(matchSociety(base, { ...c, bhk: [3] })).toBe('no');
+  expect(matchSociety(base, { ...c, minSqft: 1000 })).toBe('unknown');
+  expect(matchSociety({ ...base, prices: {} }, c)).toBe('unknown');
+  expect(matchSociety({ ...base, prices: {} }, { ...DEFAULT_CRITERIA, maxPrice: 8e6 })).toBe('unknown');
 });

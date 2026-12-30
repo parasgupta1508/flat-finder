@@ -1,3 +1,33 @@
+# Flat Finder Dehradun
+
+Live: https://parasgupta1508.github.io/flat-finder/
+
+Dehradun's housing societies on one map, with buy prices, rents, sizes, amenities, ratings and what is nearby. This is a fork of [kairothq/flat-finder](https://github.com/kairothq/flat-finder), which covers Gurugram; the design and most of the code are theirs. Gurugram is still in the city switcher.
+
+## What is different here
+
+- Magicbricks has no project list page for Dehradun, so `pipeline/mb_sitemap.py` finds the projects through its public sitemaps.
+- **No bedroom sizes yet.** No Dehradun floor plan has been read, so the bedroom filter is hidden there instead of showing guesses.
+- When a budget is set, a society with no known price shows as "not checked yet". The original counts it as a match.
+- Where Magicbricks puts several projects on one exact point (70 of them), the card says the location is not known and leaves out nearby distances.
+- Prices cover only societies with live listings. Values marked "~" are estimates.
+- The site is static on GitHub Pages. The Claude connector (`/mcp`) described below needs Cloudflare and runs only on the original site.
+
+## Refresh the Dehradun data and publish
+
+```bash
+cd pipeline            # on Windows set PYTHONUTF8=1 first
+python mb_sitemap.py dehradun
+python mb_crawl.py projects dehradun     # delete pipeline/cache first to get new prices
+python osm_fetch.py dehradun
+python build_city.py dehradun
+cd ../web && npm ci && npm run build     # then push web/dist to the gh-pages branch
+```
+
+---
+
+The rest of this file is the original project's README.
+
 # Flat Finder
 
 Every housing society in a city on one night map. Set the smallest bedroom you can live with, size, BHK, amenities and budget, and watch the societies that fit light up. Every number links to where it came from.

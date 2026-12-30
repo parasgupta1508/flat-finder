@@ -21,7 +21,7 @@ import verified
 ROOT = pathlib.Path(__file__).parent
 OUT = ROOT / "out"
 WEB = ROOT.parent / "web" / "public" / "data"
-GENERIC = {"the", "of", "at", "in", "sector", "gurgaon", "gurugram", "residency", "residences", "homes",
+GENERIC = {"the", "of", "at", "in", "sector", "gurgaon", "gurugram", "dehradun", "residency", "residences", "homes",
            "apartments", "apartment", "towers", "tower", "heights", "city", "phase", "park", "estate",
            "floors", "society", "cghs", "group", "housing", "and", "by", "new", "greens", "green", "plaza"}
 TOWER_H = 55.0  # visual default height (m) for generated apartment towers; shapes are not data
@@ -222,11 +222,37 @@ def shapes_for(s, area, bld_grid, sid_seed):
     return feats, shape
 
 
+def city_bounds(cfg):
+    """[south, west, north, east] a project must fall in: "bounds" if the config has it, else its bbox plus a margin."""
+    s, w, n, e = cfg.get("bounds") or [cfg["bbox"][0] - 0.12, cfg["bbox"][1] - 0.12, cfg["bbox"][2] + 0.12, cfg["bbox"][3] + 0.12]
+    return s, w, n, e
+
+
+def known_bhks(p):
+    """BHK types a project certainly has: its unit table, its live listings and its own "2, 3 BHK" text."""
+    found = {u.get("bhk") for u in portal_units(p)}
+    found |= {r.get("bhk") for r in (p.get("sale_listings") or []) + (p.get("rent_listings") or [])}
+    m = re.match(r"\s*([\d,\s]+)BHK", p.get("config_text") or "", re.I)
+    if m:
+        found |= {int(x) for x in re.findall(r"\d+", m.group(1))}
+    return sorted(b for b in found if b and b < 11)
+
+
+def mark_shared_locations(societies, at_least=3):
+    """Several projects on one exact point means the portal gave the locality's centre, not an address."""
+    from collections import Counter
+    n = Counter((s["lat"], s["lng"]) for s in societies)
+    for s in societies:
+        s["loc_approx"] = n[(s["lat"], s["lng"])] >= at_least
+    return sum(s["loc_approx"] for s in societies)
+
+
 def main(city="gurgaon"):
     cfg = json.loads((ROOT.parent / "data" / "cities.json").read_text())[city]
     out = OUT / city
     raw = json.loads((out / "mb_projects.json").read_text())
-    located = [p for p in raw if p.get("lat") and p.get("lng") and 28.2 < p["lat"] < 28.7 and 76.7 < p["lng"] < 77.3]
+    south, west, north, east = city_bounds(cfg)
+    located = [p for p in raw if p.get("name") and p.get("lat") and p.get("lng") and south < p["lat"] < north and west < p["lng"] < east]
     not_located = len(raw) - len(located)
     projects = dedupe(located)
     areas = json.loads((out / "osm_areas.geojson").read_text())["features"]
@@ -248,7 +274,7 @@ def main(city="gurgaon"):
              "config_text": p.get("config_text"), "amenities": p.get("amenities") or [], "amen_facts": {},
              "unit_types": portal_units(p), "url": p["url"], "brochure_url": p.get("brochure_url"),
              "plan_links": {b: v["plan_images"] for b, v in ((p.get("configs") or {}).get("by_bhk") or {}).items() if v["plan_images"]},
-             "verified": False, "note": None, "images": p.get("images") or [],
+             "bhks": known_bhks(p), "verified": False, "note": None, "images": p.get("images") or [],
              "rating": p.get("rating"), "rating_count": p.get("rating_count"), "review_count": p.get("review_count"),
              "ratings": p.get("ratings") or {}, "reviews": p.get("reviews") or [], "locality_rating": p.get("locality_rating"),
              "sale_count": p.get("sale_count"), "rent_count": p.get("rent_count"), "psf_now": p.get("psf_now"),
@@ -373,9 +399,13 @@ def main(city="gurgaon"):
     pois_file = out / "osm_pois.json"
     pois = json.loads(pois_file.read_text()) if pois_file.exists() else []
     poi_grid = Grid(pois, lambda q: (q["lng"], q["lat"]))
+    print("only the locality is known for:", mark_shared_locations(societies))
     for s in societies:
         here = (s["lng"], s["lat"])
         near = {}
+        if s["loc_approx"]:  # distances from a locality centre would be made up
+            s["nearby"] = near
+            continue
         for q in poi_grid.near(here, r=3):
             d = geo.dist_m(here, (q["lng"], q["lat"]))
             if d > 3000:
@@ -395,7 +425,8 @@ def main(city="gurgaon"):
         nb = s["nearby"]
         reach = [nb.get("park", {}).get("m", 9e9) <= 500, nb.get("metro", {}).get("m", 9e9) <= 1500 or nb.get("rail", {}).get("m", 9e9) <= 1500,
                  nb.get("school", {}).get("m", 9e9) <= 1000, nb.get("hospital", {}).get("m", 9e9) <= 2000, nb.get("shopping", {}).get("m", 9e9) <= 1500]
-        parts["nearby"] = round(10 * sum(reach) / len(reach), 1)
+        if not s["loc_approx"]:
+            parts["nearby"] = round(10 * sum(reach) / len(reach), 1)
         parts["amenities"] = round(min(10, len(s["amenities"]) / 3), 1)
         w = {"residents": 0.5, "nearby": 0.3, "amenities": 0.2}
         tot = sum(w[k] for k in parts)
@@ -423,6 +454,10 @@ def main(city="gurgaon"):
         s["prices"] = {str(b): v for b, v in sorted(s["prices"].items())}
 
     for i, s in enumerate(societies):
+        if s["loc_approx"]:  # a dot only: no boundary or towers on a spot we do not know
+            s["shape"] = "none"
+            events.extend(events_for(s))
+            continue
         area = match_area(s, area_grid)
         if area and area["properties"]["osm"] in used_areas:
             area = None  # another society already owns this boundary
@@ -435,14 +470,14 @@ def main(city="gurgaon"):
         events.extend(events_for(s))
 
     WEB.mkdir(parents=True, exist_ok=True)
-    doc = {"city": {"id": city, "name": cfg["name"], "center": cfg["center"], "zoom": cfg["zoom"]},
+    doc = {"city": {"id": city, "name": cfg["name"], "center": cfg["center"], "zoom": cfg["zoom"], "rera": cfg.get("rera", "RERA")},
             "price_model": model,
             "room_model": room_model,
             "counts": {"listed": len(raw), "on_map": len(societies), "not_located": not_located,
                        "ai_read": sum(1 for s in societies if s.get("ai_read")),
                        "for_sale": sum(s["sale_count"] or 0 for s in societies), "for_rent": sum(s["rent_count"] or 0 for s in societies),
                        "verified": sum(s["verified"] for s in societies)},
-            "sources": ["Magicbricks project pages", "OpenStreetMap contributors", "HRERA Gurugram", "Builder brochures (verified rows)"],
+            "sources": ["Magicbricks project pages", "OpenStreetMap contributors"] + ([cfg.get("rera", "RERA"), "Builder brochures (verified rows)"] if ver else []),
             "societies": societies, "events": events}
     details = {}
     for s in societies:  # heavy per-society text, loaded only when a card opens
