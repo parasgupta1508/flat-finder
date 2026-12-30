@@ -191,3 +191,9 @@ export function setHighlights(map, { glow = true, bounds = true, labels = true }
   map.setLayoutProperty('site-line', 'visibility', bounds ? 'visible' : 'none');
   map.setLayoutProperty('labels', 'visibility', labels ? 'visible' : 'none');
 }
+
+// Hide every society layer while the houses-and-plots view is open.
+export function showSocieties(map, on, highlights) {
+  setHighlights(map, on ? highlights : { glow: false, bounds: false, labels: false });
+  map.setLayoutProperty('bld', 'visibility', on ? 'visible' : 'none');
+}

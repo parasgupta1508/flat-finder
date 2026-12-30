@@ -13,6 +13,22 @@ Dehradun's housing societies on one map, with buy prices, rents, sizes, amenitie
 - Prices cover only societies with live listings. Values marked "~" are estimates.
 - The site is static on GitHub Pages. The Claude connector (`/mcp`) described below needs Cloudflare and runs only on the original site.
 
+## Houses, plots and land
+
+The **Houses and plots** view covers about 30 km around Dehradun, including the airport, Thano, Doiwala and Selaqui.
+
+| What | Where it comes from | Limits |
+|---|---|---|
+| Houses, plots, flats | Magicbricks listings; property dealers' YouTube videos of the last 45 days (title and description only) | Pins show the area's centre, because the exact spot is not public. Names and phone numbers are left out. |
+| Master plan 2041 | [MDDA draft, July 2026](https://mddaonline.in/index.php/2026/07/10/master-plan-2041-draft/) | A draft, open to objections. Placed by matching rivers and roads: middle error 61 m, a quarter of points more than 143 m. |
+| Doon Valley plan 2031 | [MDDA, approved 13 December 2016](https://mddaonline.in/index.php/master-plan/) | Middle error about 30 m on roads and 83 m on rivers. The Thano sheet can be 200 m off and is never used to judge a property. |
+| Circle rates | [Registration department, 5 October 2025](https://registration.uk.gov.in/document-category/dehradun-district/) | Converted from an old Hindi font and from per sq m to per gaj. |
+| Height and slope | Copernicus 30 m height model | Trees and buildings can add a few metres. |
+| Forest, parks, rivers, military land | OpenStreetMap | Not a legal record. Much military land is not mapped. |
+| River and flood hint | Our own estimate: distance to a river and height above it | **Not an official flood zone.** The notified flood-plain limits are not published as map data. |
+
+Click any spot for its land report. It is a first check, not legal advice.
+
 ## Refresh the Dehradun data and publish
 
 ```bash
@@ -21,6 +37,12 @@ python mb_sitemap.py dehradun
 python mb_crawl.py projects dehradun     # delete pipeline/cache first to get new prices
 python osm_fetch.py dehradun
 python build_city.py dehradun
+python osm_land.py dehradun
+python mb_listings.py dehradun           # houses and plots, slow on purpose
+U="uv run --with numpy --with scipy --with pyproj --with pillow --with rasterio --with pymupdf python"
+$U circle_rates.py                       # needs the PDFs in cache/gov/circle
+$U gov_layers.py dehradun plans pictures terrain   # needs the plan sheets and their fits in cache/gov
+$U build_homes.py dehradun [youtube-properties.json]
 cd ../web && npm ci && npm run build     # then push web/dist to the gh-pages branch
 ```
 

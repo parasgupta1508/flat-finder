@@ -2,5 +2,5 @@
   "gurgaon": { "name": "Gurugram", "magicbricks": "gurgaon", "bbox": [28.33, 76.88, 28.55, 77.16], "bounds": [28.2, 76.7, 28.7, 77.3], "center": [77.065, 28.425], "zoom": 12.4, "rera": "HRERA Gurugram" },
   "bangalore": { "name": "Bengaluru", "magicbricks": "bangalore", "bbox": [12.80, 77.40, 13.20, 77.80], "center": [77.60, 12.97], "zoom": 11.4 },
   "mumbai": { "name": "Mumbai", "magicbricks": "mumbai", "bbox": [18.89, 72.77, 19.30, 73.05], "center": [72.88, 19.08], "zoom": 11.4 },
-  "dehradun": { "name": "Dehradun", "magicbricks": "dehradun", "bbox": [30.20, 77.85, 30.46, 78.20], "bounds": [30.10, 77.70, 30.52, 78.25], "center": [78.04, 30.325], "zoom": 11.8, "rera": "Uttarakhand RERA" }
+  "dehradun": { "name": "Dehradun", "magicbricks": "dehradun", "bbox": [30.054, 77.729, 30.594, 78.355], "bounds": [30.054, 77.729, 30.594, 78.355], "radius_km": 30, "center": [78.0418, 30.3244], "zoom": 11.0, "rera": "Uttarakhand RERA" }
 }

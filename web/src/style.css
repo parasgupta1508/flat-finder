@@ -303,3 +303,28 @@ body.has-card .maplibregl-ctrl-bottom-right { right: calc(var(--right-w) + var(-
 
 .prices .flagged { color: var(--muted); text-decoration: line-through dotted; }
 .flag-note { color: var(--likely); }
+
+/* houses and plots view, land layers */
+#homes { display: none; }
+body.v-homes #homes { display: block; }
+body.v-homes #filters > *:not(#homes):not(#f-view):not(.ttl):not(.k:first-child) { display: none; }
+.views { margin: 12px 0; display: flex; } .views button { flex: 1; }
+#homes .k { margin: 14px 0 6px; } #homes .sw { display: flex; margin: 6px 0; }
+#homes input[type=search], #homes input[type=number], #h-price { width: 100%; box-sizing: border-box; background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13px; margin: 0 0 8px; }
+#h-price option, #h-sort option { color: #111; }
+.h-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; } .h-grid select { grid-column: 1 / -1; } .h-grid label { font-size: 12px; display: flex; align-items: center; gap: 6px; }
+#homes details { margin: 12px 0; } #homes summary { cursor: pointer; font-size: 13px; padding: 6px 0; }
+#homes table { width: 100%; border-collapse: collapse; font-size: 12px; } #homes td, #homes th { text-align: left; padding: 5px 4px; vertical-align: top; border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent); } #homes td small, #homes td small + small { display: block; opacity: .65; } #homes td .linkbtn { padding: 0; text-align: left; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; flex: none; }
+.warn { color: var(--fail); } .results li.empty { cursor: default; opacity: .7; }
+.warns { margin: 6px 0; padding-left: 18px; color: var(--fail); font-size: 12.5px; line-height: 1.45; }
+.facts td:first-child { opacity: .7; padding-right: 12px; white-space: nowrap; } .facts td { padding: 3px 0; font-size: 12.5px; vertical-align: top; }
+#land-menu { display: flex; flex-direction: column; gap: 4px; } #land-menu .op { font-size: 12px; display: flex; gap: 8px; align-items: center; } #land-menu .op input { width: 110px; }
+.layer-menu { max-height: 62vh; overflow-y: auto; }
+.land-key { position: absolute; z-index: 1; left: calc(var(--panel-w) + var(--gap) * 2); bottom: 34px; width: 270px; max-height: 44vh; overflow-y: auto; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 88%, transparent); color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); font-size: 12px; }
+.land-key .keys { display: grid; gap: 4px; margin: 8px 0; } .land-key .keys span { display: flex; align-items: center; gap: 8px; } .land-key i { width: 14px; height: 14px; border-radius: 3px; flex: none; } .land-key a, .land-pop a, #homes a { color: var(--accent); }
+.land-pop .maplibregl-popup-content { background: var(--bg); color: var(--text); border-radius: 12px; padding: 14px 16px; font: 13px/1.4 Inter, sans-serif; } .land-pop .maplibregl-popup-tip { display: none; } .land-pop .links { display: flex; gap: 12px; margin: 8px 0; } .land-pop .maplibregl-popup-close-button { color: var(--text); font-size: 18px; padding: 4px 9px; }
+body.v-homes .right, body.has-land .right { display: none; }
+@media (min-width: 701px) { body.v-homes:not(.has-card) .controls, body.has-land:not(.has-card) .controls { right: var(--gap); } body.v-homes .card, body.has-land .card { bottom: var(--gap); } }
+body.bare .land-key { left: var(--gap); }
+@media (max-width: 700px) { .land-key { left: 10px; right: 64px; width: auto; bottom: auto; top: 62px; max-height: 24vh; } #homes input, #homes select { font-size: 16px !important; } }

@@ -21,11 +21,33 @@
     <button id="btn-mhide" class="mobile-only" title="Show or hide the panel">Hide panel</button>
   </div>
 
-  <div class="mtabs" id="mtabs"><button data-t="search" class="on">Search</button><button data-t="society" id="mt-society" disabled>Society</button><button class="collapse" id="m-collapse" aria-label="Collapse panel">⌄</button></div>
+  <div class="mtabs" id="mtabs"><button data-t="search" class="on">Search</button><button data-t="society" id="mt-society" disabled>Details</button><button class="collapse" id="m-collapse" aria-label="Collapse panel">⌄</button></div>
 
   <aside class="panel left" id="filters">
     <div class="k">Flat Finder · <select id="city-pick" aria-label="City"></select></div>
     <h1 class="ttl">Find the flat that fits.</h1>
+    <div class="seg views" id="f-view"><button data-v="soc" class="on">Flats by society</button><button data-v="homes">Houses and plots</button></div>
+    <div id="homes">
+      <input id="h-q" type="search" placeholder="Area or dealer, like Thano or Doiwala" autocomplete="off" aria-label="Search houses and plots">
+      <div class="chips" id="h-mode"></div>
+      <div class="k">Type</div><div class="chips" id="h-kind"></div>
+      <div id="h-bhk-row"><div class="k">BHK</div><div class="chips" id="h-bhk"></div></div>
+      <div class="k">Budget and size</div>
+      <div class="h-grid"><select id="h-price" aria-label="Budget"></select><label>From <input id="h-min" type="number" min="0" inputmode="numeric" placeholder="gaj"></label><label>To <input id="h-max" type="number" min="0" inputmode="numeric" placeholder="gaj"></label></div>
+      <div class="k">Land checks</div>
+      <label class="sw"><input type="checkbox" id="h-dry"> Area mostly away from rivers</label>
+      <label class="sw"><input type="checkbox" id="h-clear"> Area mostly not forest or military</label>
+      <label class="sw"><input type="checkbox" id="h-zoned"> Area mostly residential in the plan</label>
+      <div class="k">Found on</div><div class="chips" id="h-src"></div>
+      <div class="k">Posted</div><div class="chips" id="h-days"></div>
+      <div class="count"><div class="k row">Matching homes <button class="linkbtn" id="h-reset">Clear filters</button></div><div class="n" id="h-count">…</div><div class="sub" id="h-sub"></div></div>
+      <div class="k row">Results <select id="h-sort" aria-label="Sort homes"><option value="new">Newest</option><option value="price">Price, low to high</option><option value="rate">Rate per gaj, low to high</option><option value="size">Size, large to small</option></select></div>
+      <ol class="results" id="h-list"></ol>
+      <button class="linkbtn" id="h-more" hidden></button>
+      <details id="h-areas"><summary>Plot prices by area</summary><div id="h-areas-body"></div></details>
+      <details id="h-rates"><summary>Government circle rates</summary><input id="h-rates-q" type="search" placeholder="Area or road" aria-label="Search government circle rates"><div id="h-rates-out"></div><p class="fine">Lowest value the government accepts for stamp duty. Dehradun district list of 5 October 2025, converted from rupees per sq m. <a href="https://registration.uk.gov.in/document-category/dehradun-district/" target="_blank" rel="noopener">Official PDFs</a></p></details>
+      <p class="fine"><span id="homes-n"></span> homes from Magicbricks and from dealers’ YouTube videos of the last 45 days. ~ means we multiplied the stated rate by the stated size. No phone numbers are kept here: open the video or listing to contact the seller.</p>
+    </div>
     <div class="search">
       <input id="q" type="search" placeholder="Search a society, developer or area" autocomplete="off" aria-label="Search societies">
       <kbd>/</kbd>
@@ -111,6 +133,7 @@
   </aside>
 
   <article class="card" id="card" hidden></article>
+  <div class="land-key" id="land-key" hidden></div>
 
   <div class="controls">
     <div class="layers" id="layers">
@@ -123,8 +146,14 @@
           <label class="sw"><input type="checkbox" id="hl-bounds"> Boundaries</label>
           <label class="sw"><input type="checkbox" id="hl-labels"> Names</label>
         </div>
+        <div class="hl" id="land-menu"><div class="k">Government and land maps</div>
+          <button data-land="plan2041">Master plan 2041 (draft)</button><button data-land="plan2031">Doon Valley plan 2031</button><button data-land="height">Height of the land</button><button data-land="flood">River and flood hint</button>
+          <label class="sw"><input type="checkbox" id="land-forest"> Forest, parks, military</label>
+          <label class="sw"><input type="checkbox" id="land-river"> Rivers and streams</label>
+          <label class="op">Strength <input type="range" id="land-op" min="20" max="100" value="70"></label>
+        </div>
       </div>
-      <button id="layers-btn" class="layers-btn" title="Map style" aria-label="Map style"><svg viewBox="0 0 24 24" width="16" height="16"><path d="m12 3 9 5-9 5-9-5z M3 13l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
+      <button id="layers-btn" class="layers-btn" title="Map style and government maps" aria-label="Map style and government maps"><svg viewBox="0 0 24 24" width="16" height="16"><path d="m12 3 9 5-9 5-9-5z M3 13l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
     </div>
     <button id="ctl-locate" title="Show my location" aria-label="Show my location"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" stroke="currentColor" stroke-width="1.8"/></svg></button>
     <button id="ctl-home" title="Show the whole city" aria-label="Show the whole city"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>

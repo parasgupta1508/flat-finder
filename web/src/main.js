@@ -1,8 +1,9 @@
 import './style.css';
 import maplibregl from 'maplibre-gl';
-import { addBaseLayers, addSocietyLayers, BASE_MODES, createMap, OVERVIEW, setBaseMode, setHighlights, setSelected, setStates, startPulse } from './map.js';
+import { addBaseLayers, addSocietyLayers, BASE_MODES, createMap, OVERVIEW, setBaseMode, setHighlights, setSelected, setStates, showSocieties, startPulse } from './map.js';
 import { searchSocieties } from './search.js';
 import { createFeed } from './feed.js';
+import { createHomes } from './homes-ui.js';
 import { AMENITY_KEYS, DEFAULT_CRITERIA, NEAR, RANK, feetLabel, formatINR, matchSociety, matchUnit, priceFor, roomPasses } from './filters.js';
 
 const $ = (id) => document.getElementById(id);
@@ -35,7 +36,7 @@ let crit = structuredClone(DEFAULT_CRITERIA);
 let baseMode = BASE_MODES.includes(params.get('map')) ? params.get('map') : 'streets';
 let roomMode = 'off', areaUnit = 'gaj', sortBy = 'best';
 let data, byId, map, feed, selected = null, states = new Map(), tourTimer = null, cityId = DEFAULT_CITY, details = null;
-let hasRooms = true;
+let hasRooms = true, homes = null;
 let myList = [], allAmenities = [];
 const highlights = { glow: true, bounds: true, labels: true, ...store.get('ff-highlights', {}) };
 
@@ -75,6 +76,9 @@ async function boot() {
   buildControls();
   buildOnboarding();
   buildMobile();
+  homes = createHomes({ base: DATA, cityId, getMap: () => map, store, toast, closeCard,
+    onView: (v) => { if (!map?.getLayer?.('glow')) return; stopTour(); showSocieties(map, v === 'soc', highlights); },
+    openCard: (html) => { stopTour(); if (map && selected) setSelected(map, null, selected); selected = null; document.body.classList.add('has-card'); $('card').innerHTML = html; $('card').hidden = false; $('card').scrollTop = 0; $('c-close').onclick = closeCard; if (mobile) showMobile('society'); } });
   hintTilt();
   try {
     map = createMap('map', { mobile });
@@ -93,6 +97,8 @@ async function boot() {
     setBaseMode(map, baseMode);
     setHighlights(map, highlights);
     startPulse(map);
+    homes.addLayers();
+    if (params.get('view') === 'homes' || (!params.has('open') && !params.has('preset') && store.get('ff-view') === 'homes')) homes.setView('homes');
     // any hand on the map stops a running tour
     for (const ev of ['dragstart', 'wheel', 'touchstart']) map.on(ev, (e) => { if (e.originalEvent) stopTour(); });
     for (const l of ['bld', 'site-fill', 'glow']) {
@@ -364,6 +370,7 @@ function openSociety(sid, { fly = true } = {}) {
 }
 
 function closeCard() {
+  homes?.clear();
   $('card').hidden = true;
   document.body.classList.remove('has-card');
   if (mobile) showMobile('search');
@@ -601,7 +608,7 @@ function buildControls() {
   for (const k of ['glow', 'bounds', 'labels']) {
     const box = $(`hl-${k}`);
     box.checked = highlights[k];
-    box.onchange = () => { highlights[k] = box.checked; store.set('ff-highlights', highlights); if (map) setHighlights(map, highlights); };
+    box.onchange = () => { highlights[k] = box.checked; store.set('ff-highlights', highlights); if (map && homes?.view !== 'homes') setHighlights(map, highlights); };
   }
   if (store.get('ff-log', true) === false) toggleLog(false);
   setBase(baseMode);
