@@ -57,7 +57,7 @@ export function matchHome(h, c, today = new Date()) {
   if (c.clear && !(a && a.green <= LIMITS.green)) return false;
   if (c.zoned && !(a && a.home >= LIMITS.home)) return false;
   if (c.q) {
-    const t = `${h.area || ''} ${h.city || ''} ${h.title || ''} ${h.dealer || ''}`.toLowerCase();
+    const t = `${h.society || ''} ${h.area || ''} ${h.city || ''} ${h.title || ''} ${h.dealer || ''}`.toLowerCase();
     if (!c.q.toLowerCase().split(/\s+/).every((w) => t.includes(w))) return false;
   }
   return true;
@@ -80,7 +80,7 @@ export function sizeLabel(h) {
 
 export function homeTitle(h) {
   const k = { house: 'House', plot: 'Plot', flat: 'Flat', floor: 'Builder floor', farm: 'Farm land', commercial: 'Commercial property' }[h.kind];
-  return `${h.bhk ? `${h.bhk} BHK ` : ''}${h.bhk ? k.toLowerCase() : k}${h.area ? ` in ${h.area.split(', ')[0]}` : ''}`;
+  return `${h.bhk ? `${h.bhk} BHK ` : ''}${h.bhk ? k.toLowerCase() : k}${h.society || h.area ? ` in ${h.society || h.area.split(', ')[0]}` : ''}`;
 }
 
 // Consonants only, so "Mothorowala" finds "Mothrowala". Same rule as skeleton() in pipeline/circle_rates.py.

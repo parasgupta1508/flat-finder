@@ -1,5 +1,6 @@
 """Houses, plots, circle rates and land rules added for Dehradun."""
 import pathlib
+import json
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
@@ -66,3 +67,33 @@ def test_public_homes_file_has_no_private_fields():
 def test_a_video_about_kandoli_means_the_village_near_upes():
     p = b.right_places({"Kandoli": (30.34, 78.07), "Kandhauli": (30.377, 77.957), "Kalyanpur": (30.465, 77.766), "Thano": (30.2, 78.2)})
     assert p["Kandoli"] == (30.377, 77.957) and "Kalyanpur" not in p and p["Thano"] == (30.2, 78.2)
+
+
+def soc(i, name, lat, lng, locality="Sahastradhara Road", approx=False):
+    return {"id": "s" + i, "name": name, "lat": lat, "lng": lng, "locality": locality, "loc_approx": approx}
+
+
+SOCIETIES = [soc("1", "Pacific Golf Estate", 30.3821, 78.1086), soc("2", "Shanti Enclave", 30.33, 78.0116, "GMS Road"), soc("3", "Dalanwala", 30.315, 78.0566, "Dalanwala"),
+             soc("4", "MDDA Colony Flat ISBT", 30.315, 78.0566, "ISBT"), soc("5", "Rough Place", 30.3, 78.0, approx=True), soc("6", "The Capital", 30.3485, 78.079)]
+
+
+def test_a_video_naming_a_society_is_pinned_there_not_at_the_area():
+    _, names = b.society_book(SOCIETIES, ["Kulhan", "Dalanwala"])
+    kulhan = (30.3755, 78.0916)
+    assert b.society_in("4 BHK Luxury Penthouse for Sale in Pacific Golf Estate Dehradun | Best Luxury Society", names, kulhan, "Kulhan Sahastradhara Road")["id"] == "s1"
+    assert b.society_in("Plot near Pacific Golf Estate", names, kulhan, "Kulhan") is None
+    assert b.society_in("House in Dalanwala", names) is None
+    assert b.society_in("Flat in Rough Place", names) is None
+
+
+def test_a_namesake_far_from_the_named_area_is_not_used():
+    by_id, names = b.society_book(SOCIETIES, ["Dalanwala"])
+    assert not b.fits(by_id["2"], 30.293, 78.063, "Upper Nathanpur")
+    assert b.fits(by_id["6"], 30.387, 78.131, "Sahastradhara")  # the road is long, its centre is far up
+    assert "4" not in by_id and "3" not in by_id  # these carry an area's point
+
+
+def test_the_reported_flat_is_at_pacific_golf_estate():
+    items = json.loads((b.WEB / "dehradun-homes.json").read_text(encoding="utf-8"))["items"]
+    x = next((x for x in items if x["id"] == "y41ut5a-2NhU"), None)
+    assert x is None or (x["society"], x["lat"], x["lng"]) == ("Pacific Golf Estate", 30.3821, 78.1086)

@@ -82,6 +82,8 @@ describe('labels', () => {
     expect(sizeLabel({ kind: 'farm', raw: '3 bigha' })).toBe('3 bigha');
     expect(homeTitle({ kind: 'house', bhk: 3, area: 'Doiwala, Thano' })).toBe('3 BHK house in Doiwala');
     expect(homeTitle({ kind: 'plot' })).toBe('Plot');
+    expect(homeTitle({ kind: 'flat', bhk: 4, area: 'Kulhan', society: 'Pacific Golf Estate' })).toBe('4 BHK flat in Pacific Golf Estate');
+    expect(matchHome({ ...plot, society: 'Pacific Golf Estate' }, c({ q: 'pacific golf' }))).toBe(true);
   });
 });
 

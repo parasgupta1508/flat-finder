@@ -44,7 +44,7 @@ def slim(o):
     return {"id": o["id"], "type": o.get("propTypeD"), "deal": o.get("transType"), "bhk": o.get("bedroomD"), "price": o.get("price"),
             "covered": o.get("coveredArea") or o.get("ca"), "covered_unit": o.get("covAreaUnitDesc") or o.get("coverAreaUnitD"), "sqft": o.get("caSqFt"), "plot": o.get("landArea") or o.get("la"),
             "plot_unit": o.get("landAreaUnitD") or o.get("laUnitD"), "psf": o.get("sqFtPrice"), "lat": g[0] if len(g) == 2 else None, "lng": g[1] if len(g) == 2 else None,
-            "locality": o.get("lmtDName"), "city": o.get("ctName"), "facing": o.get("facingD"), "road_m": o.get("rdWidth"), "own": o.get("OwnershipTypeD"), "furnished": o.get("furnishedD"),
+            "society_id": o.get("psmid"), "society": o.get("prjname"), "locality": o.get("lmtDName"), "city": o.get("ctName"), "facing": o.get("facingD"), "road_m": o.get("rdWidth"), "own": o.get("OwnershipTypeD"), "furnished": o.get("furnishedD"),
             "status": o.get("possStatusD"), "age": o.get("acD"), "posted": (o.get("postDateT") or "")[:10], "seller_type": o.get("userType"), "seller": o.get("oname"), "company": o.get("caCompNameD"), "seller_id": o.get("oid"),
             "title": o.get("propertyTitle"), "url": "https://www.magicbricks.com/propertyDetails/" + str(o.get("url") or "")}
 

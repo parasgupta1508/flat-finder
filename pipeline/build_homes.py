@@ -3,8 +3,9 @@
 usage: PYTHONUTF8=1 uv run --with numpy --with pyproj python build_homes.py dehradun [youtube properties.json]
 Reads cache/listings_<city>.json, the YouTube file and cache/gov/facts.npz. Writes web/public/data/<city>-homes.json.
 Private by design: no phone number, no owner or agent name, and points rounded to about 100 m.
-The portal puts nearly every listing on the centre of its area (2 of 3,234 had their own spot), so land facts describe
-the 700 m around that centre and never one plot.
+The portal puts nearly every listing on the centre of its area (2 of 3,234 had their own spot). When a listing or a
+video title names a society we know, the pin goes to that society instead. Land facts describe the 700 m around the pin
+and never one plot.
 """
 import collections
 import datetime
@@ -22,6 +23,17 @@ KINDS = {"Residential House": "house", "Villa": "house", "Residential Plot": "pl
          "Builder Floor Apartment": "floor", "Commercial Land": "commercial", "Agricultural Land": "farm", "Farm House": "farm"}
 YT_KINDS = {"Plot": "plot", "House / villa": "house", "Flat": "flat", "Agriculture / farm land": "farm", "Commercial": "commercial"}
 SQFT = {"sq-ft": 1, "sqft": 1, "sq ft": 1, "sq-yrd": 9, "gaj": 9, "sq-m": 10.7639, "acre": 43560}  # bigha differs from place to place, so it is never converted
+
+FAR = 8  # km. A society further than this from the area named beside it is a namesake, or one of the two is wrong
+NEAR = 3  # km. Past this, the society's own locality must also match the area named (long roads have a far-off centre)
+NAMESAKES = {"balaji enclave", "siddharth enclave", "evergreen city"}  # off Shimla Bypass and at Jhajra; off GMS Road and at Nathanpur; Dhaulas, or "south west" in a video
+
+
+def fits(soc, lat, lng, area):
+    """Whether a society is really the one meant, given the area named beside it."""
+    d = km(lat, lng, soc["lat"], soc["lng"])
+    shared = set(words(area).split()) & set(words(soc["locality"] or "").split()) - {"road", "dehradun", "vihar", "enclave", "colony", "nagar"}
+    return d <= NEAR or d <= FAR and bool(shared)
 
 
 def sqft(v, unit):
@@ -82,7 +94,7 @@ class Land:
         return out
 
 
-def from_magicbricks(L):
+def from_magicbricks(L, by_id={}):
     for x in L:
         kind = KINDS.get(x["type"])
         if not kind or not x["lat"]:
@@ -92,13 +104,41 @@ def from_magicbricks(L):
             plot, cov = cov, None
         size = plot if kind in ("plot", "farm", "commercial") else plot or None
         price = int(x["price"]) if x["price"] else None
+        soc = by_id.get(x.get("society_id"))
+        if soc and not fits(soc, x["lat"], x["lng"], x["locality"] or ""):
+            soc = None
         rate = round(price / (size / 9)) if price and size and x["deal"] == "Sale" and kind in ("plot", "farm", "commercial") else None
         flag = bool(rate and not 1500 <= rate <= 600000) or bool(price and x["deal"] == "Sale" and price < 300000)
         road = float(x["road_m"]) if x["road_m"] and re.fullmatch(r"[\d.]+", x["road_m"]) else None
         yield {"id": "m" + x["id"], "src": "mb", "kind": kind, "deal": "buy" if x["deal"] == "Sale" else "rent", "bhk": int(x["bhk"]) if str(x["bhk"] or "").isdigit() else None, "price": price, "rate": None if flag else rate, "odd": flag or None,
                "plot": plot, "built": cov, "raw": f"{x['plot']} {x['plot_unit']}" if x["plot"] and not plot else None, "road": road if road and road <= 15 else None, "road_listed": road if road and road > 15 else None, "facing": re.sub(r"\s*-\s*", "-", x["facing"]) if x["facing"] else None, "own": x["own"], "furnished": x["furnished"], "status": x["status"],
-               "area": x["locality"], "city": x["city"], "lat": round(x["lat"], 3), "lng": round(x["lng"], 3),
+               "area": x["locality"], "city": x["city"], "society": x.get("society") or None, "at_society": 1 if soc else None, "lat": round(soc["lat"], 4) if soc else round(x["lat"], 3), "lng": round(soc["lng"], 4) if soc else round(x["lng"], 3),
                "date": x["posted"], "by": {"Owner": "owner", "Agent": "agent", "Builder": "builder"}.get(x["seller_type"]), "url": x["url"]}
+
+
+def words(t):
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", t.lower()).split())
+
+
+def society_book(societies, areas):
+    """Societies with a real point, by id and by name. A name shared by two places, or that is also an area's name, is no use."""
+    taken = {words(a) for a in areas}
+    ok = [s for s in societies if not s["loc_approx"] and s["lat"]]
+    centres = [s for s in ok if words(s["name"]) in taken]  # an area entered as a society: its point, and any society given the same one, is the area's
+    ok = [s for s in ok if words(s["name"]) not in NAMESAKES and all(km(s["lat"], s["lng"], a["lat"], a["lng"]) > 0.05 for a in centres)]
+    by_name = collections.defaultdict(list)
+    for s in ok:
+        by_name[words(s["name"])].append(s)
+    names = {k: v[0] for k, v in by_name.items() if " " in k and k not in taken and all(km(v[0]["lat"], v[0]["lng"], s["lat"], s["lng"]) < 0.5 for s in v)}
+    return {s["id"][1:]: s for s in ok}, names
+
+
+def society_in(title, names, at=None, area=""):
+    """The society a video's title names. Not one it is only "near", and not a namesake far from the area it names."""
+    t = f" {words(title)} "
+    hits = [k for k in names if f" {k} " in t and not re.search(rf" (near|opposite|opp|behind|beside|close to) (the )?{k} ", t)]
+    s = names[max(hits, key=len)] if hits else None
+    return s if s and (not at or fits(s, at[0], at[1], area)) else None
 
 
 def right_places(places):
@@ -107,17 +147,19 @@ def right_places(places):
     return {**{k: v for k, v in places.items() if k != "Kalyanpur"}, "Kandoli": places["Kandhauli"]}
 
 
-def from_youtube(P, places):
+def from_youtube(P, places, names={}):
     for p in P:
         kind = YT_KINDS[p["kind"]]
         s = sqft(p["size"], p["unit"])
         at = next((places[a] for a in p["areas"] if a in places), None)
+        soc = society_in(p["title"], names, at, " ".join(p["areas"]))
         rate = p["rate_gaj"]
         if not rate and p["price"] and s and kind == "plot" and p["price_word"] == "asking":
             r = p["price"] / (s / 9)
             rate = round(r) if 3000 <= r <= 300000 else None
         yield {"id": "y" + p["id"], "src": "yt", "kind": kind, "deal": "rent" if p["deal"] == "Rent" else "buy", "bhk": p["bhk"], "price": p["price"] or (round(rate * s / 9) if rate and s and kind == "plot" else None), "calc": 1 if not p["price"] and rate and s and kind == "plot" else None, "rate": rate,
-               "plot": s if kind != "flat" else None, "built": s if kind == "flat" else None, "raw": f"{p['size']:g} {p['unit']}" if p["size"] and not s else None, "road_ft": p["road_ft"], "facing": p["facing"], "title": clean_title(p["title"]), "area": ", ".join(p["areas"][:2]).replace("Kandoli", "Kandoli (near UPES)") or None, "lat": at and round(at[0], 3), "lng": at and round(at[1], 3),
+               "plot": s if kind != "flat" else None, "built": s if kind == "flat" else None, "raw": f"{p['size']:g} {p['unit']}" if p["size"] and not s else None, "road_ft": p["road_ft"], "facing": p["facing"], "title": clean_title(p["title"]), "area": ", ".join(p["areas"][:2]).replace("Kandoli", "Kandoli (near UPES)") or (soc and soc["locality"]) or None, "society": soc and soc["name"], "at_society": 1 if soc else None,
+               "lat": round(soc["lat"], 4) if soc else at and round(at[0], 3), "lng": round(soc["lng"], 4) if soc else at and round(at[1], 3),
                "date": p["date"], "by": "dealer", "dealer": clean_title(p["channel"]) or None, "rera": 1 if p["rera"] else None, "url": p["url"]}
 
 
@@ -160,11 +202,13 @@ def main(city, yt=None):
     lng0, lat0 = cfg["center"]
     s, w, n, e = cfg["bbox"]
     L = json.loads((ROOT / "cache" / f"listings_{city}.json").read_text(encoding="utf-8"))
-    items = list(from_magicbricks(L))
+    areas = json.loads((ROOT.parent / "data" / "dehradun-areas.json").read_text(encoding="utf-8")) if city == "dehradun" else {}
+    by_id, names = society_book(json.loads((WEB / f"{city}.json").read_text(encoding="utf-8"))["societies"], areas)
+    items = list(from_magicbricks(L, by_id))
     if yt:
         sys.path.insert(0, str(pathlib.Path(yt).parent.parent))
         from extract import LL
-        items += from_youtube(json.loads(pathlib.Path(yt).read_text(encoding="utf-8")), right_places(LL))
+        items += from_youtube(json.loads(pathlib.Path(yt).read_text(encoding="utf-8")), right_places(LL), names)
     items = [x for x in items if not x["lat"] or (s <= x["lat"] <= n and w <= x["lng"] <= e)]
     items = dedupe(items)
     land = Land(ROOT / "cache" / "gov" / "facts.npz")
@@ -193,6 +237,7 @@ def main(city, yt=None):
     (WEB / f"{city}-homes.json").write_text(text, encoding="utf-8")
     c = collections.Counter
     print(len(items), "homes", c(x["src"] for x in items), c(x["kind"] for x in items), c(x["deal"] for x in items))
+    print("at their society", c(x["src"] for x in items if "at_society" in x))
     print("on map", sum("lat" in x for x in items), "places", len(places), "low ground over 15%", sum(v["low"] > 15 for v in places.values() if v), "no plan", sum("home" not in v for v in places.values() if v), "| areas with plot rates", len(rates), "circle", len(circle), {k: circle.get(k) for k in ("Thano", "Doiwala", "Bhaniyawala", "Ranipokhri", "Selaqui", "Mothrowala", "Raipur", "Banjarawala", "Rajpur Road")}, "| odd", sum("odd" in x for x in items), "|", len(text) // 1024, "KB")
 
 

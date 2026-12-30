@@ -80,8 +80,8 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
     store.set('ff-homes', { ...crit, q: '' });
     list = D.items.filter((h) => matchHome(h, crit)).sort(HOME_SORTS[sort]);
     $('h-count').textContent = list.length.toLocaleString('en-IN');
-    const off = list.filter((h) => !h.lat).length;
-    $('h-sub').textContent = `Pins mark the area, not the exact house${off ? ` · ${off} name no area` : ''}`;
+    const off = list.filter((h) => !h.lat).length, soc = list.filter((h) => h.at_society).length;
+    $('h-sub').textContent = `${soc ? `${soc.toLocaleString('en-IN')} pinned at the named society, the rest at the centre of the area` : 'Pins mark the area, not the exact house'}${off ? ` · ${off} name no area` : ''}`;
     $('h-list').replaceChildren(...list.slice(0, shown).map(row));
     if (!list.length) $('h-list').innerHTML = '<li class="empty">Nothing matches. Try a higher budget or fewer filters.</li>';
     $('h-more').hidden = list.length <= shown;
@@ -126,11 +126,11 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
       ${h.title ? `<p class="fine">“${esc(h.title)}”</p>` : ''}
       ${table([['Price', h.price ? `<b>${priceText(h)}</b>${h.calc ? ' <small>rate × size</small>' : ''}` : 'Not stated'], ['Rate', h.rate && `${inr(h.rate)} per gaj`], ['Size', esc(sizeLabel(h))], ['Road', h.road_ft ? `${h.road_ft} ft` : h.road ? `${h.road} m` : h.road_listed ? `${h.road_listed} listed as metres, probably feet` : null], ['Facing', esc(h.facing)], ['Ownership', esc(h.own)], ['Furnishing', esc(h.furnished)], ['RERA', h.rera && 'Mentioned. Check the number on the RERA site.'], ['Posted', h.date], ['Same home posted', h.same && `${h.same} times`]])}
       ${w.length ? `<h4>Ask the seller</h4><ul class="warns">${w.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-      <h4>The land around ${esc(a || 'it')}</h4>${n ? table([['Height', `${n.elev.toLocaleString('en-IN')} m above sea level`], ['Low ground by a river', `${n.low}% of the area`], ['Forest, park, military', `${n.green}% of the area`], ['Residential in the plan', n.home != null ? `${n.home}% of the area (${n.plan}${n.plan === 2041 ? ' draft' : ''})` : 'No plan data here']]) : ''}<p class="fine">${n ? 'Within 700 m of the area’s centre.' : h.lat ? '' : 'The video names no area we know.'} The exact spot is not public. Ask the seller for a map pin, then click that spot on the map for its own land report.</p>
+      <h4>The land around ${esc((h.at_society && h.society) || a || 'it')}</h4>${n ? table([['Height', `${n.elev.toLocaleString('en-IN')} m above sea level`], ['Low ground by a river', `${n.low}% of the area`], ['Forest, park, military', `${n.green}% of the area`], ['Residential in the plan', n.home != null ? `${n.home}% of the area (${n.plan}${n.plan === 2041 ? ' draft' : ''})` : 'No plan data here']]) : ''}<p class="fine">${h.at_society ? 'Within 700 m of the society’s pin. The exact building or plot is not public.' : `${n ? 'Within 700 m of the area’s centre.' : h.lat ? '' : 'The video names no area we know.'} The exact spot is not public.`} Ask the seller for a map pin, then click that spot on the map for its own land report.</p>
       ${plotish && (c || m) ? `<h4>Prices around ${esc(a)}</h4>${table([['Asking, middle of ' + (m?.[0] || 0) + ' plots', m && `${inr(m[1])} per gaj`], ['Government circle rate', c && `${span(c)} per gaj`]])}` : ''}
       ${h.deal === 'buy' && h.lat ? nearby(h.lat, h.lng) : ''}
       <div class="links"><a class="btnlink" href="${esc(h.url)}" target="_blank" rel="noopener">${h.src === 'yt' ? 'Watch the video' : 'Open the listing'}</a>
-      ${h.lat ? `<a class="btnlink" href="https://www.google.com/maps/search/?api=1&query=${h.lat},${h.lng}" target="_blank" rel="noopener">Area on Google Maps</a>` : ''}</div>
+      ${h.lat ? `<a class="btnlink" href="https://www.google.com/maps/search/?api=1&query=${h.lat},${h.lng}" target="_blank" rel="noopener">${h.at_society ? 'Society' : 'Area'} on Google Maps</a>` : ''}</div>
       <div class="fine">Contact details are on the ${h.src === 'yt' ? 'video' : 'listing'} page.</div>`);
     const map = getMap();
     if (fly && map && h.lat) map.flyTo({ center: [h.lng, h.lat], zoom: 13.6, duration: 1600, essential: true, offset: innerWidth <= 700 ? [0, -120] : [-150, 0] });
