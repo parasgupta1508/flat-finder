@@ -44,6 +44,11 @@
       <div class="k row">Results <select id="h-sort" aria-label="Sort homes"><option value="new">Newest</option><option value="price">Price, low to high</option><option value="rate">Rate per gaj, low to high</option><option value="size">Size, large to small</option></select></div>
       <ol class="results" id="h-list"></ol>
       <button class="linkbtn" id="h-more" hidden></button>
+      <div class="k">Before you buy</div>
+      <details><summary>Upcoming projects</summary><div id="h-projects"></div></details>
+      <details><summary>Government notices and rules</summary><div id="h-notices"></div></details>
+      <details><summary>Illegal plotting cases by area</summary><div id="h-cases"></div></details>
+      <p class="fine">Projects, notices and cases checked on <span id="news-made">…</span>.</p>
       <details id="h-areas"><summary>Plot prices by area</summary><div id="h-areas-body"></div></details>
       <details id="h-rates"><summary>Government circle rates</summary><input id="h-rates-q" type="search" placeholder="Area or road" aria-label="Search government circle rates"><div id="h-rates-out"></div><p class="fine">Lowest value the government accepts for stamp duty. Dehradun district list of 5 October 2025, converted from rupees per sq m. <a href="https://registration.uk.gov.in/document-category/dehradun-district/" target="_blank" rel="noopener">Official PDFs</a></p></details>
       <p class="fine"><span id="homes-n"></span> homes from Magicbricks and from dealers’ YouTube videos of the last 45 days. ~ means we multiplied the stated rate by the stated size. No phone numbers are kept here: open the video or listing to contact the seller.</p>
@@ -150,6 +155,8 @@
           <button data-land="plan2041">Master plan 2041 (draft)</button><button data-land="plan2031">Doon Valley plan 2031</button><button data-land="height">Height of the land</button><button data-land="flood">River and flood hint</button>
           <label class="sw"><input type="checkbox" id="land-forest"> Forest, parks, military</label>
           <label class="sw"><input type="checkbox" id="land-river"> Rivers and streams</label>
+          <label class="sw"><input type="checkbox" id="land-projects"> Upcoming projects</label>
+          <label class="sw"><input type="checkbox" id="land-cases"> Illegal plotting cases (MDDA)</label>
           <label class="op">Strength <input type="range" id="land-op" min="20" max="100" value="70"></label>
         </div>
       </div>

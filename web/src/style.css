@@ -328,3 +328,10 @@ body.v-homes .right, body.has-land .right { display: none; }
 @media (min-width: 701px) { body.v-homes:not(.has-card) .controls, body.has-land:not(.has-card) .controls { right: var(--gap); } body.v-homes .card, body.has-land .card { bottom: var(--gap); } }
 body.bare .land-key { left: var(--gap); }
 @media (max-width: 700px) { .land-key { left: 10px; right: 64px; width: auto; bottom: auto; top: 62px; max-height: 24vh; } #homes input, #homes select { font-size: 16px !important; } }
+
+/* projects, notices and MDDA cases */
+.st { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--c); white-space: nowrap; }
+.st::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--c); margin-right: 5px; }
+.np { margin: 4px 0 !important; font-size: 12.5px; line-height: 1.45; } .np summary { cursor: pointer; padding: 5px 0 !important; } .np p { margin: 6px 0; } .np a, .land-pop p a { color: var(--accent); } .np small, .cases small { color: var(--muted); }
+.cases { margin: 6px 0; padding-left: 16px; font-size: 12px; } .cases li { margin: 4px 0; } .cases small { display: block; }
+.land-pop .maplibregl-popup-content { max-height: 52vh; overflow-y: auto; }

@@ -102,3 +102,19 @@ export function decodeLand(a, b) {
   const f = b[2];
   return { elev: a[0] * 256 + a[1], z31: a[2] >> 4, z41: a[2] & 15, river: b[0] * 20, far: b[0] === 255, slope: Math.round(b[1] / 4), flood: f & 3, wood: !!(f & 4), protected: !!(f & 8), reserved: !!(f & 16), sheet: !!(f & 32), rough: !!(f & 64) };
 }
+
+// ---------- projects, notices and MDDA cases ----------
+export const STATUS = { open: ['Open', '#5fd08a'], building: ['Being built', '#ffb454'], waiting: ['Waiting for approval', '#7fb6ff'], planned: ['Planned only', '#b79bff'], disputed: ['Disputed', '#ff8f8f'], dropped: ['No plan', '#9a9a9a'] };
+const kmApart = (a, b, c, d) => Math.hypot((a - c) * 110.9, (b - d) * 111.3 * Math.cos((a * Math.PI) / 180));
+/** Cases gathered by place, because MDDA gives an address and not a point. */
+export function casePlaces(cases) {
+  const by = new Map();
+  for (const c of cases) if (c.lat) by.set(c.area, [...(by.get(c.area) || []), c]);
+  return [...by].map(([area, list]) => ({ area, lat: list[0].lat, lng: list[0].lng, list }));
+}
+export const casesNear = (cases, lat, lng, km = 1.2) => cases.filter((c) => c.lat && kmApart(lat, lng, c.lat, c.lng) <= km);
+/** Projects whose pin or line passes within km of a point, nearest first. */
+export function projectsNear(projects, lat, lng, km = 1.5) {
+  const far = (p) => Math.min(...[p.at, p.to].filter(Boolean).map(([y, x]) => kmApart(lat, lng, y, x)), ...(p.line || []).flat().map(([x, y]) => kmApart(lat, lng, y, x)));
+  return projects.map((p) => [far(p), p]).filter(([d]) => d <= km).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+}

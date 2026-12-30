@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOME_DEFAULTS, decodeLand, homeTitle, lookupCell, matchHome, questions, rateSearch, sizeLabel, warnings, zoneVerdict } from './homes.js';
+import { HOME_DEFAULTS, STATUS, casePlaces, casesNear, projectsNear, decodeLand, homeTitle, lookupCell, matchHome, questions, rateSearch, sizeLabel, warnings, zoneVerdict } from './homes.js';
 
 const c = (o) => ({ ...HOME_DEFAULTS, ...o });
 const plot = { kind: 'plot', deal: 'buy', src: 'mb', price: 5e6, plot: 1800, rate: 25000, area: 'Thano', date: '2026-12-20' };
@@ -82,5 +82,22 @@ describe('labels', () => {
     expect(sizeLabel({ kind: 'farm', raw: '3 bigha' })).toBe('3 bigha');
     expect(homeTitle({ kind: 'house', bhk: 3, area: 'Doiwala, Thano' })).toBe('3 BHK house in Doiwala');
     expect(homeTitle({ kind: 'plot' })).toBe('Plot');
+  });
+});
+
+describe('projects and MDDA cases', () => {
+  const cases = [{ case: 'L/1', area: 'Dhaulas', lat: 30.374, lng: 77.995 }, { case: 'L/2', area: 'Dhaulas', lat: 30.374, lng: 77.995 }, { case: 'L/3', address: 'Dehradun' }];
+  it('gathers cases by place and leaves out those without one', () => {
+    expect(casePlaces(cases).map((g) => [g.area, g.list.length])).toEqual([['Dhaulas', 2]]);
+    expect(casesNear(cases, 30.375, 77.996).length).toBe(2);
+    expect(casesNear(cases, 30.30, 77.996).length).toBe(0);
+  });
+  it('finds a project by its line or its far end, nearest first', () => {
+    const line = { id: 'line', status: 'waiting', at: [30.5, 78.5], line: [[[78.06, 30.3], [78.07, 30.33]]] }, ends = { id: 'ends', status: 'building', at: [30.5, 77.7], to: [30.301, 78.06] }, none = { id: 'none', status: 'planned', at: null };
+    expect(projectsNear([ends, line, none], 30.3, 78.06).map((p) => p.id)).toEqual(['line', 'ends']);
+    expect(projectsNear([none], 30.3, 78.06)).toEqual([]);
+  });
+  it('has a label and colour for every status used', () => {
+    for (const s of ['open', 'building', 'waiting', 'planned', 'disputed', 'dropped']) expect(STATUS[s]).toHaveLength(2);
   });
 });

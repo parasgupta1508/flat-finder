@@ -1,7 +1,7 @@
 // The "Houses and plots" view, the land layers and the click-anywhere land report.
 import maplibregl from 'maplibre-gl';
 import { formatINR } from './filters.js';
-import { GAJ, HOME_DEFAULTS, HOME_KINDS, HOME_SORTS, decodeLand, gajOf, homeTitle, lookupCell, matchHome, questions, rateSearch, sizeLabel, warnings } from './homes.js';
+import { GAJ, HOME_DEFAULTS, HOME_KINDS, HOME_SORTS, STATUS, casePlaces, casesNear, decodeLand, gajOf, homeTitle, lookupCell, matchHome, projectsNear, questions, rateSearch, sizeLabel, warnings } from './homes.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -21,9 +21,12 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
   let D = null, gov = null, crit = { ...HOME_DEFAULTS, ...store.get('ff-homes', {}) }, sort = 'new', shown = 30, view = 'soc', list = [], land = '', rates = null, pics = null, popup = null, loading = null;
   const inr = (v) => `₹${Math.round(v).toLocaleString('en-IN')}`;
 
+  let news = null, asked = null;
+  const loadNews = () => (asked ||= fetch(`${base}gov/news.json`).then((r) => { if (!r.ok) throw new Error('no news'); return r.json(); }).then((n) => { news = n; newsList(); return n; }).catch(() => { asked = null; return null; }));
   const load = () => (loading ||= Promise.all([
     fetch(`${base}${cityId}-homes.json`).then((r) => { if (!r.ok) throw new Error('no homes'); return r.json(); }),
     fetch(`${base}gov/gov.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    loadNews(),
   ]).then(([d, g]) => { D = d; gov = g; for (const h of d.items) if (h.lat) h.around = d.places[`${h.lat.toFixed(3)},${h.lng.toFixed(3)}`]; $('homes-n').textContent = d.items.length.toLocaleString('en-IN'); return d; }).catch(() => { loading = null; toast('Could not load houses and plots.'); }));
 
   // ---------- list and filters ----------
@@ -125,6 +128,7 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
       ${w.length ? `<h4>Ask the seller</h4><ul class="warns">${w.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       <h4>The land around ${esc(a || 'it')}</h4>${n ? table([['Height', `${n.elev.toLocaleString('en-IN')} m above sea level`], ['Low ground by a river', `${n.low}% of the area`], ['Forest, park, military', `${n.green}% of the area`], ['Residential in the plan', n.home != null ? `${n.home}% of the area (${n.plan}${n.plan === 2041 ? ' draft' : ''})` : 'No plan data here']]) : ''}<p class="fine">${n ? 'Within 700 m of the area’s centre.' : h.lat ? '' : 'The video names no area we know.'} The exact spot is not public. Ask the seller for a map pin, then click that spot on the map for its own land report.</p>
       ${plotish && (c || m) ? `<h4>Prices around ${esc(a)}</h4>${table([['Asking, middle of ' + (m?.[0] || 0) + ' plots', m && `${inr(m[1])} per gaj`], ['Government circle rate', c && `${span(c)} per gaj`]])}` : ''}
+      ${h.deal === 'buy' && h.lat ? nearby(h.lat, h.lng) : ''}
       <div class="links"><a class="btnlink" href="${esc(h.url)}" target="_blank" rel="noopener">${h.src === 'yt' ? 'Watch the video' : 'Open the listing'}</a>
       ${h.lat ? `<a class="btnlink" href="https://www.google.com/maps/search/?api=1&query=${h.lat},${h.lng}" target="_blank" rel="noopener">Area on Google Maps</a>` : ''}</div>
       <div class="fine">Contact details are on the ${h.src === 'yt' ? 'video' : 'listing'} page.</div>`);
@@ -141,8 +145,10 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
   // ---------- map ----------
   const collection = () => ({ type: 'FeatureCollection', features: view !== 'homes' ? [] : list.filter((h) => h.lat).map((h) => ({ type: 'Feature', properties: { id: h.id, kind: h.kind }, geometry: { type: 'Point', coordinates: [h.lng, h.lat] } })) });
   const paint = () => getMap()?.getSource('homes')?.setData(collection());
+  let ready = false;
   function addLayers() {
     const map = getMap();
+    ready = true;
     map.addSource('homes', { type: 'geojson', data: collection(), cluster: true, clusterRadius: 34, clusterMaxZoom: 17, maxzoom: 18 });
     map.addSource('home-sel', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'home-cluster', type: 'circle', source: 'homes', filter: ['has', 'point_count'], paint: { 'circle-color': '#26221b', 'circle-stroke-color': '#ffb454', 'circle-stroke-width': 1.5, 'circle-radius': ['step', ['get', 'point_count'], 12, 10, 15, 50, 20, 200, 26] } });
@@ -152,7 +158,8 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
     for (const l of ['home-dot', 'home-cluster']) { map.on('mouseenter', l, () => (map.getCanvas().style.cursor = 'pointer')); map.on('mouseleave', l, () => (map.getCanvas().style.cursor = '')); }
     map.on('click', async (e) => {
       const hit = (ls) => map.queryRenderedFeatures(e.point, { layers: ls.filter((l) => map.getLayer(l)) })[0];
-      const f = hit(['home-dot', 'home-cluster']);
+      const f = hit(['home-dot', 'home-cluster']), n = !f && hit(['np-dot', 'nc-dot', 'np-line']);
+      if (n) return openNews(n, [e.lngLat.lng, e.lngLat.lat]);
       if (f?.properties.cluster) {
         const src = map.getSource('homes'), z = await src.getClusterExpansionZoom(f.properties.cluster_id);
         if (z <= 17) return void map.easeTo({ center: f.geometry.coordinates, zoom: z + 0.3 });
@@ -162,6 +169,9 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
       if (f) return open(list.find((h) => h.id === f.properties.id), false);
       if ((view === 'homes' || land) && !(view === 'soc' && hit(['bld', 'site-fill', 'glow']))) report(e.lngLat);
     });
+    // anything ticked while the map was still loading
+    setNews(); setNature();
+    if (land) setLand(land);
   }
 
   // ---------- land layers ----------
@@ -171,7 +181,7 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
     const map = getMap();
     document.querySelectorAll('#land-menu [data-land]').forEach((b) => { b.classList.toggle('on', b.dataset.land === k); b.setAttribute('aria-pressed', b.dataset.land === k); });
     const op = $('land-op').value / 100, before = map?.getLayer('home-cluster') ? 'home-cluster' : undefined;
-    if (map && gov) for (const [id, o] of Object.entries(gov.overlays)) {
+    if (ready && gov) for (const [id, o] of Object.entries(gov.overlays)) {
       const on = id === k || (k === 'plan2031' && id.startsWith('sheet-')), lid = `land-${id}`;
       if (on && !map.getSource(lid)) {
         map.addSource(lid, { type: 'image', url: base + o.url, coordinates: o.coordinates });
@@ -187,7 +197,7 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
   }
   async function setNature() {
     const map = getMap(), on = { forest: $('land-forest').checked, river: $('land-river').checked };
-    if (!map) return;
+    if (!ready) return;
     if (!map.getSource('nature')) {
       if (!on.forest && !on.river) return;
       map.addSource('nature', { type: 'geojson', data: `${base}gov/land.geojson` });
@@ -201,6 +211,63 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
     for (const l of ['nat-forest', 'nat-forest-line']) map.setLayoutProperty(l, 'visibility', on.forest ? 'visible' : 'none');
     for (const l of ['nat-water', 'nat-river']) map.setLayoutProperty(l, 'visibility', on.river ? 'visible' : 'none');
     map.setLayoutProperty('nat-name', 'visibility', on.forest || on.river ? 'visible' : 'none');
+  }
+
+  // ---------- projects, notices and MDDA cases ----------
+  const day = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const sources = (s) => s.map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ');
+  const badge = (s) => `<span class="st" style="--c:${STATUS[s][1]}">${STATUS[s][0]}</span>`;
+  const projectBody = (p) => `<p>${esc(p.text)}</p><p><b>For a buyer:</b> ${esc(p.buyer)}</p><p class="fine">Status as of ${day(p.asof)}. ${sources(p.src)}</p>`;
+  const caseRows = (cs) => `<ul class="cases">${cs.map((c) => `<li>${esc(c.address || 'No address given')}<small>Case ${esc(c.case)}${c.date ? `, order of ${day(c.date)}` : ''}</small></li>`).join('')}</ul>`;
+  const CASE_NOTE = 'Pins mark the area, not the plot. MDDA may have settled some cases since. <a href="https://mddaonline.in/index.php/illegal-unauthorized-plotting/" target="_blank" rel="noopener">MDDA lists</a>';
+  function newsList() {
+    $('h-projects').innerHTML = news.projects.map((p, i) => `<details class="np"><summary>${esc(p.name)} ${badge(p.status)}</summary>${projectBody(p)}${p.at ? `<button class="linkbtn" data-p="${i}">Show on the map</button>` : '<p class="fine">No route is public, so it is not on the map.</p>'}</details>`).join('');
+    $('h-projects').querySelectorAll('[data-p]').forEach((b) => (b.onclick = async () => {
+      const p = news.projects[b.dataset.p];
+      $('land-projects').checked = true; await setNews();
+      getMap()?.flyTo({ center: [p.at[1], p.at[0]], zoom: 12.5, duration: 1400, essential: true });
+      if (innerWidth <= 700) document.body.classList.add('m-collapsed'); // the panel would cover the pin
+      bubble([p.at[1], p.at[0]], `<b>${esc(p.name)}</b> ${badge(p.status)}${projectBody(p)}`);
+    }));
+    $('h-notices').innerHTML = news.notices.map((n) => `<details class="np"><summary>${esc(n.title)} <small>${day(n.date)}</small></summary><p>${esc(n.text)}</p><p><b>For a buyer:</b> ${esc(n.buyer)}</p><p class="fine">${sources(n.src)}</p></details>`).join('');
+    const placed = casePlaces(news.cases).sort((a, b) => b.list.length - a.list.length);
+    $('h-cases').innerHTML = `<p class="fine">${news.cases.length} illegal-plotting cases on MDDA’s website. MDDA does not pass building plans on such plots. ${CASE_NOTE}</p>${placed.map((g) => `<details class="np"><summary>${esc(g.area)} <small>${g.list.length}</small></summary>${caseRows(g.list)}</details>`).join('')}<details class="np"><summary>Place not clear <small>${news.cases.filter((c) => !c.lat).length}</small></summary>${caseRows(news.cases.filter((c) => !c.lat))}</details>`;
+    $('news-made').textContent = day(news.made);
+  }
+  const bubble = (at, html) => { popup?.remove(); popup = new maplibregl.Popup({ maxWidth: '320px', className: 'land-pop' }).setLngLat(at).setHTML(html).addTo(getMap()); };
+  async function setNews() {
+    const map = getMap(), on = { np: $('land-projects').checked, nc: $('land-cases').checked };
+    if (!ready || (!map.getSource('np') && !on.np && !on.nc)) return; // addLayers calls again once the map is ready
+    if (!(await loadNews())) { for (const id of ['land-projects', 'land-cases']) $(id).checked = false; return toast('Could not load projects and cases.'); }
+    if (!map.getSource('np')) {
+      const f = (geometry, properties) => ({ type: 'Feature', properties, geometry }), color = ['match', ['get', 's'], ...Object.entries(STATUS).flatMap(([k, v]) => [k, v[1]]), '#ffffff'];
+      const pins = news.projects.flatMap((p, i) => [p.at, p.to].filter(Boolean).map(([y, x]) => f({ type: 'Point', coordinates: [x, y] }, { i, s: p.status, n: p.name })));
+      const roads = news.projects.flatMap((p, i) => (p.line ? [f({ type: 'MultiLineString', coordinates: p.line }, { i, s: p.status })] : []));
+      const places = casePlaces(news.cases);
+      map.addSource('np', { type: 'geojson', data: { type: 'FeatureCollection', features: [...pins, ...roads] } });
+      map.addSource('nc', { type: 'geojson', data: { type: 'FeatureCollection', features: places.map((g) => f({ type: 'Point', coordinates: [g.lng, g.lat] }, { a: g.area, c: g.list.length })) } });
+      const font = { 'text-font': ['Noto Sans Regular'], 'text-size': 12 };
+      map.addLayer({ id: 'nc-dot', type: 'circle', source: 'nc', paint: { 'circle-color': '#c5221f', 'circle-opacity': 0.85, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5, 'circle-radius': ['interpolate', ['linear'], ['get', 'c'], 1, 9, 13, 18] } });
+      map.addLayer({ id: 'nc-n', type: 'symbol', source: 'nc', layout: { ...font, 'text-field': ['to-string', ['get', 'c']], 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } });
+      map.addLayer({ id: 'np-line', type: 'line', source: 'np', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': color, 'line-width': 5, 'line-opacity': 0.8, 'line-dasharray': [2, 1] } });
+      map.addLayer({ id: 'np-dot', type: 'circle', source: 'np', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-color': color, 'circle-radius': 9, 'circle-stroke-color': '#111', 'circle-stroke-width': 2 } });
+      map.addLayer({ id: 'np-name', type: 'symbol', source: 'np', filter: ['==', ['geometry-type'], 'Point'], layout: { ...font, 'text-field': ['get', 'n'], 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-max-width': 9 }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#111', 'text-halo-width': 1.6 } });
+      for (const l of ['nc-dot', 'np-dot', 'np-line']) { map.on('mouseenter', l, () => (map.getCanvas().style.cursor = 'pointer')); map.on('mouseleave', l, () => (map.getCanvas().style.cursor = '')); }
+    }
+    for (const l of ['nc-dot', 'nc-n']) map.setLayoutProperty(l, 'visibility', on.nc ? 'visible' : 'none');
+    for (const l of ['np-line', 'np-dot', 'np-name']) map.setLayoutProperty(l, 'visibility', on.np ? 'visible' : 'none');
+  }
+  function openNews(f, at) {
+    if (f.layer.id === 'nc-dot') return bubble(f.geometry.coordinates, `<b>Illegal plotting near ${esc(f.properties.a)}</b>${caseRows(news.cases.filter((c) => c.lat && c.area === f.properties.a))}<p class="fine">${CASE_NOTE}</p>`);
+    const p = news.projects[f.properties.i];
+    bubble(at, `<b>${esc(p.name)}</b> ${badge(p.status)}${projectBody(p)}`);
+  }
+  /** What the government has planned or ordered near a point, as short lines for a card or a report. */
+  function nearby(lat, lng) {
+    if (!news) return '';
+    const cs = casesNear(news.cases, lat, lng), ps = projectsNear(news.projects, lat, lng).filter((p) => p.status !== 'open');
+    if (!cs.length && !ps.length) return '';
+    return `<h4>Projects and MDDA cases near here</h4>${ps.map((p) => `<details class="np"><summary>${esc(p.name)} ${badge(p.status)}</summary>${projectBody(p)}</details>`).join('')}${cs.length ? `<details class="np"><summary>${cs.length} illegal-plotting case${cs.length > 1 ? 's' : ''} in this area</summary>${caseRows(cs)}<p class="fine">${CASE_NOTE}</p></details>` : ''}`;
   }
 
   // land report for any clicked spot, read from two packed pictures
@@ -224,7 +291,7 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
     if (!a) return toast('Could not load the land data.');
     const f = decodeLand(a.getImageData(...at, 1, 1).data, b.getImageData(...at, 1, 1).data), w = warnings(f);
     popup?.remove();
-    popup = new maplibregl.Popup({ maxWidth: '300px', className: 'land-pop' }).setLngLat([lng, lat]).setHTML(`<b>Land report</b><div class="fine">${lat.toFixed(5)}, ${lng.toFixed(5)}</div>${table(facts(f))}${w.length ? `<ul class="warns">${w.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    popup = new maplibregl.Popup({ maxWidth: '300px', className: 'land-pop' }).setLngLat([lng, lat]).setHTML(`<b>Land report</b><div class="fine">${lat.toFixed(5)}, ${lng.toFixed(5)}</div>${table(facts(f))}${w.length ? `<ul class="warns">${w.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${nearby(lat, lng)}
       <div class="links"><a href="https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">Google Maps</a><a href="https://earth.google.com/web/@${lat.toFixed(6)},${lng.toFixed(6)},${f.elev}a,900d,35y,0h,55t,0r" target="_blank" rel="noopener">Google Earth</a><a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">Street View</a></div><div class="fine">A first check only. Zones can be off by 60 m or more. Confirm with MDDA and the revenue record before paying.</div>`).addTo(getMap());
   }
 
@@ -244,5 +311,6 @@ export function createHomes({ base, cityId, getMap, store, onView, openCard, clo
   document.querySelectorAll('#land-menu [data-land]').forEach((b) => (b.onclick = () => setLand(b.dataset.land === land ? '' : b.dataset.land)));
   $('land-op').oninput = () => setLand(land);
   for (const id of ['land-forest', 'land-river']) $(id).onchange = setNature;
+  for (const id of ['land-projects', 'land-cases']) $(id).onchange = setNews;
   return { load, addLayers, setView, setLand, clear: () => mark(null), get view() { return view; }, get list() { return list; } };
 }

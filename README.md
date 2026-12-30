@@ -26,6 +26,8 @@ The **Houses and plots** view covers about 30 km around Dehradun, including the 
 | Height and slope | Copernicus 30 m height model | Trees and buildings can add a few metres. |
 | Forest, parks, rivers, military land | OpenStreetMap | Not a legal record. Much military land is not mapped. |
 | River and flood hint | Our own estimate: distance to a river and height above it | **Not an official flood zone.** The notified flood-plain limits are not published as map data. |
+| Upcoming projects and notices | Written by hand in `data/dehradun-projects.json`, each with a date and a link | Status is as of the date shown. Only the Rispana, Bindal and Bhaniyawala–Rishikesh lines are drawn, along today's river or road. Other projects are pins, because no official route map was found. |
+| Illegal plotting cases | [MDDA's website](https://mddaonline.in/index.php/illegal-unauthorized-plotting/): case number, order date and address | People's names are left out. Pins mark the area. MDDA's scanned lists hold more cases that are not included, and some cases may be settled. |
 
 Click any spot for its land report. It is a first check, not legal advice.
 
@@ -43,7 +45,10 @@ U="uv run --with numpy --with scipy --with pyproj --with pillow --with rasterio 
 $U circle_rates.py                       # needs the PDFs in cache/gov/circle
 $U gov_layers.py dehradun plans pictures terrain   # needs the plan sheets and their fits in cache/gov
 $U build_homes.py dehradun [youtube-properties.json]
-cd ../web && npm ci && npm run build     # then push web/dist to the gh-pages branch
+python gov_news.py fetch                 # reads the official pages and prints what is new
+python gov_news.py build                 # after updating data/dehradun-projects.json by hand
+cd ../web && npm ci && npm run build
+bash ../pipeline/publish.sh              # pushes web/dist to the gh-pages branch
 ```
 
 ---
