@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dehradun Property Finder</title>
-<meta name="description" content="Plots, houses and flats around Dehradun from property sites and YouTube dealers on one map, with how sure the location is and what the land is like.">
+<meta name="description" content="Plots, houses and flats in Dehradun, Rishikesh, Mussoorie and Haridwar from property sites and YouTube dealers on one map, with how sure the location is and what the land is like.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 26 12 9l6 9 4-6 8 14z' fill='%23b8430f'/></svg>">
-  <script type="module" crossorigin src="./assets/index-6G7S3T9p.js"></script>
+  <script type="module" crossorigin src="./assets/index-2hgwAgik.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/homes-DZsKlPE5.js">
   <link rel="stylesheet" crossorigin href="./assets/homes-DknwiH50.css">
   <link rel="stylesheet" crossorigin href="./assets/index-tCIS6WDK.css">
@@ -30,7 +30,8 @@
       <p class="fine">Places from OpenStreetMap, which misses some.</p>
     </div></details>
     <details><summary>Location and roads<em id="s-loc"></em></summary><div class="in">
-      <div class="line"><label for="km">From the city centre</label><select id="km"><option value="0">Any distance</option><option value="5">Within 5 km</option><option value="10">Within 10 km</option><option value="15">Within 15 km</option><option value="20">Within 20 km</option></select></div>
+      <div class="line"><label for="town">Town</label><select id="town"></select></div>
+      <div class="line"><label for="km">Distance</label><select id="km"><option value="0">Any distance</option><option value="5">Within 5 km of Dehradun</option><option value="10">Within 10 km of Dehradun</option><option value="15">Within 15 km of Dehradun</option><option value="20">Within 20 km of Dehradun</option></select></div>
       <div class="line"><label for="newRoad">New road, any stage</label><select id="newRoad"><option value="0">Not needed</option><option value="1">Within 1 km</option><option value="3">Within 3 km</option><option value="5">Within 5 km</option></select></div>
       <p class="lg">How well is the place known?</p>
       <div id="loc"></div>
@@ -88,13 +89,13 @@
 
   <div class="scroll" data-side="dealers" hidden>
     <div class="main">
-      <div class="deal-top"><input id="deal-q" type="search" placeholder="Name, area or project" aria-label="Search dealers, agents and builders" autocomplete="off"><select id="deal-sort" aria-label="Sort by"></select></div>
+      <div class="deal-top"><input id="deal-q" type="search" placeholder="Name, town or “builder haridwar”" aria-label="Search dealers, agents and builders" autocomplete="off"><select id="deal-sort" aria-label="Sort by"></select></div>
       <div class="seg small" id="deal-kind"></div>
       <select id="deal-area" aria-label="Area to sort from" hidden></select>
       <div id="deal-load"></div>
     </div>
     <div id="deal-list"></div>
-    <p class="fine foot">From dealers’ YouTube channels, <a href="https://uttarakhandrera.uk.gov.in/viewRegisteredProjects" target="_blank" rel="noopener">RERA’s projects</a> and <a href="https://uttarakhandrera.uk.gov.in/viewRegisteredAgents" target="_blank" rel="noopener">agents</a>, Magicbricks, RealEstateIndia, Square Yards, <a href="https://www.grotal.com/Dehradun/Property-Dealers-C78/" target="_blank" rel="noopener">Grotal</a> and the firms’ own websites. Dehradun and its valley only. Press a name to see where its number is from. Being listed here is not a recommendation.</p>
+    <p class="fine foot">From dealers’ YouTube channels, <a href="https://uttarakhandrera.uk.gov.in/viewRegisteredProjects" target="_blank" rel="noopener">RERA’s projects</a> and <a href="https://uttarakhandrera.uk.gov.in/viewRegisteredAgents" target="_blank" rel="noopener">agents</a>, Magicbricks, RealEstateIndia, Square Yards, <a href="https://www.grotal.com/Dehradun/Property-Dealers-C78/" target="_blank" rel="noopener">Grotal</a> and the firms’ own websites. Dehradun, Rishikesh, Mussoorie, Haridwar, Roorkee and Narendra Nagar. Press a name to see where its number is from. Being listed here is not a recommendation.</p>
   </div>
 
   <div class="scroll" data-side="facts" hidden>
