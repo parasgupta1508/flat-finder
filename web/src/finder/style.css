@@ -143,3 +143,26 @@ svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8;
 .dl a { display:inline-flex; align-items:center; gap:3px; color:var(--soft); text-decoration:none; font-size:11.5px; } .dl a:hover { color:var(--ink); text-decoration:underline; } .dl .tel { color:var(--ink); font-weight:600; } .dl svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:2; flex:none; } .dl .wa svg { stroke:#128c4a; } .dl .km { margin-left:auto; white-space:nowrap; } .near-km .dl>div { gap:6px; } .near-km .dl { container-type:inline-size; } @container (max-width:290px) { .near-km .wa span { display:none; } }
 .dl dl { display:grid; grid-template-columns:72px minmax(0,1fr); gap:2px 8px; margin:5px 0 3px; font-size:11.5px; } .dl dt { color:var(--soft); } .dl dd { margin:0; overflow-wrap:anywhere; }
 @media (max-width:860px) { .deal-top input,.deal-top select,#deal-area { height:36px; } .deal-top { grid-template-columns:minmax(0,1fr) 132px; } .dl { padding:3px 0; } .pad-list .dl { padding:3px 14px; } .dl>div { gap:14px; } .dl>div+div { margin-top:0; } .dl button,.dl a { min-height:28px; font-size:13px; } .dl .nm { font-size:14px; } .dl dl { font-size:13px; } }
+
+/* property rows: type, price, rating / rate, size, date / place / flags / who to call */
+.card.prop { padding:5px 10px 3px 12px; } .card.prop .open { display:grid; gap:0; font-size:12px; line-height:16px; }
+.card.prop .l1 { display:flex; align-items:center; gap:7px; padding-right:50px; font-size:13.5px; line-height:18px; } .card.prop .l1>b { font-weight:650; white-space:nowrap; } .card.prop .l1 .price { font-size:13.5px; font-weight:650; color:#1b7a4b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .card.prop .l1 .rank { font-style:normal; flex:none; width:18px; height:18px; font-size:11px; }
+.card.prop .l1 .rate { margin:0 0 0 auto; min-width:28px; height:18px; font-size:11.5px; flex:none; }
+.card.prop .l2 { display:flex; gap:10px; color:var(--soft); white-space:nowrap; overflow:hidden; } .card.prop .l2 time { margin-left:auto; } .card.prop .l2>span { overflow:hidden; text-overflow:ellipsis; } .card.prop .l2>span:first-of-type { color:var(--ink); } .card.prop .l2.at { gap:5px; align-items:center; } .card.prop .l2.at>span { color:var(--ink); }
+.card.prop .l2 .loc { flex:none; display:inline-flex; }
+.fls { display:flex; flex-wrap:wrap; gap:3px 4px; } .fls:empty { display:none; }
+.fl, .fls .ok, .fls .claim { border-radius:4px; padding:0 5px; font-size:11px; line-height:16px; background:#f6eedb; color:#6b4a00; white-space:nowrap; } .fl.red { background:#f8e4e8; color:var(--bad); } .fls .ok { background:#e0f0e7; color:#14603a; } .fls .claim { display:none; }
+.card.prop .dl { border:0; padding:0; } .card.prop .fls { margin:1px 0; } .card.prop .fls .fl, .card.prop .fls .ok { line-height:14px; font-size:10.5px; } .who1 { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; } .who1 small { font-size:11px; }
+.card.prop .acts { top:4px; right:8px; } .card.prop .acts button { width:24px; height:22px; }
+.dl.big .tel, .dl.big .wa { font-size:13px; min-height:30px; } .dl.big .who1, .dl.big .nm { font-size:14px; }
+/* one property */
+#detail h3 { margin:12px 0 4px; } .facts { grid-template-columns:repeat(3,minmax(0,1fr)); } .facts>div { padding:4px 8px; } .facts b { font-size:13px; overflow-wrap:anywhere; } .facts i { font-style:normal; font-weight:400; color:var(--soft); font-size:12px; }
+.flags { list-style:none; margin:0; padding:0; display:grid; gap:5px; } .flags li { display:grid; gap:1px; font-size:12px; line-height:16px; } .flags .fl { justify-self:start; font-weight:600; }
+.hc { padding:6px 0; } .hc .big-rate { width:44px; height:44px; font-size:19px; } .hc .for { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--soft); margin-top:3px; } .hc .for select { font-size:12px; min-height:26px; }
+.meter { grid-template-columns:128px 1fr 30px; font-size:12.5px; } .meter small { grid-column:1/-1; font-size:11.5px; line-height:15px; margin:-2px 0 4px; } .meter.none b { color:var(--soft); }
+.usual td:last-child small { display:block; } .usual .me td { background:var(--wash); font-weight:600; } .usual .me small { font-weight:400; }
+.kms { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; font-size:12px; } .kms>div { display:flex; justify-content:space-between; gap:6px; border-top:1px solid var(--line); padding:3px 0; line-height:16px; } .kms b { white-space:nowrap; }
+@media (max-width:860px) { .card.prop { padding:8px 12px; } .card.prop .open { font-size:13px; line-height:19px; } .card.prop .l1, .card.prop .l1 .price { font-size:15px; } .card.prop .acts button { width:28px; height:28px; } .card.prop .l1 { padding-right:60px; } .who1 { font-size:13px; } .card.prop .dl .tel, .card.prop .dl .wa { min-height:30px; } .kms { font-size:13px; } .hc .for select { min-height:32px; font-size:13px; } .fl { font-size:11.5px; } }
+#buyer-why { display:none; }
+.hc .for { white-space:nowrap; } .hc .for select { min-width:0; flex:1; }
+#soc-list .rate { justify-self:end; width:max-content; }

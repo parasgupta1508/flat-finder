@@ -6,7 +6,7 @@ import { formatINR } from '../filters.js';
 import { HOME_KINDS, STATUS, casePlaces, casesNear, decodeLand, homeTitle, lookupCell, projectsNear, rateSearch, sizeLabel, warnings } from '../homes.js';
 import { TOWNS, CHECKS, DEFAULTS, GROUPS, inUse, LOC, PREFS, PRIORITIES, SETTINGS, SORTS, SOURCES, grouped, ownFind, prepare, ring, search, shortlist, spots, cleanFind, APPROVAL, approvalOf, cameBy, FROM, suggest } from './logic.js';
 import { NEAR, lifeAt, quality } from './life.js';
-import { BUYERS, health, gradeColor } from './health.js';
+import { BUYERS, gradeColor, rate, ratesBook, reachOf, redFlags, unitRate } from './rating.js';
 import { ENTRY, HOW, FACETS, NO_FACETS, TYPE, buildSocieties, cleanContacts, firmRows, passes, picked, sortDealers } from './society.js';
 import { PURPOSES, USES, addRents, far, inside, kmApart, landIn, paintUses, shapes, squares, targets, useAt, NO, YES } from './plan.js';
 import { ALL, LAYERS, addLayer, dropLayer, point, priceColor, setStrength } from './layers.js';
@@ -26,7 +26,7 @@ const saved = new Set(store.get('saved', [])), hidden = new Set(store.get('hidde
 let mine = store.get('mine', []), prefs = { ...PREFS, ...store.get('prefs', {}) };
 const phone = () => innerWidth <= 860, PANELS_OK = ['filters', 'soc', 'dealers', 'land', 'infra', 'around', 'facts'];
 let left = phone() ? '' : (PANELS_OK.includes(store.get('left2', '')) ? store.get('left2', '') : ''), right = phone() ? false : store.get('right', true), lastLeft = left || 'filters', opened = false;   // which panel is open, and whether a property opened the right one
-let landOn = store.get('land', false), infraKind = 'all', infraOpen = null, homesOn = store.get('homes', true), appr = null, index = [], socs = [], socOf = new Map(), sf = { ...NO_FACETS }, socAll = false, dealers = [], dealKind = 'sell', dealAll = false, book = null, three = false, findKind = '';
+let landOn = store.get('land', false), infraKind = 'all', infraOpen = null, homesOn = store.get('homes', true), appr = null, index = [], socs = [], socOf = new Map(), sf = { ...NO_FACETS }, socAll = false, dealers = [], dealKind = 'sell', dealAll = false, book = null, reach = null, usualRates = null, three = false, findKind = '';
 let life, sq = [], names = [], areas = [], found = 0, area = null, look = null, roads = null, purpose = store.get('purpose', 'any'), buyer = BUYERS[store.get('buyer', 'all')] ? store.get('buyer', 'all') : 'all', acres = store.get('acres', 50);
 const places = store.get('areas', []), pins = store.get('pins', {});   // areas you saved, exact points you set
 for (const k in prefs.weight) prefs.weight[k] = Math.min(2, prefs.weight[k]);
@@ -177,7 +177,7 @@ function bindBar() {
 // ---------- societies ----------
 const RERA = 'https://uttarakhandrera.uk.gov.in/viewRegisteredProjects', MDDAL = 'https://mddaonline.in/index.php/approved-layouts/', MDDAM = 'https://mddaonline.in/index.php/approved-maps/', props = (n) => pl(n, 'property').replace('propertys', 'properties');
 const officialText = (r) => [r.rera && `RERA ${r.rera}`, r.mdda && (r.mdda === 'plans' ? 'called an approved layout in MDDA’s lists of passed house plans' : `MDDA layout ${r.mdda}`), r.note].filter(Boolean).join(' · ');
-const rateTag = (r) => (r?.score == null ? '' : `<span class="rate" style="--c:${gradeColor(r.score)}" title="Our score out of 10, from map data">${r.score.toFixed(1)}</span>`);
+const rateTag = (r) => (r?.score == null ? '' : `<span class="rate" style="--c:${gradeColor(r.score)}" title="Overall, out of 10. Open it to see each rating">${r.score.toFixed(1)}</span>`);
 const socTags = (s) => [[s.rera && 'RERA', s.mdda && 'MDDA'].filter(Boolean).join(' and '), TYPE[s.type], ENTRY[s.entry][0], s.acres ? `${s.acres} acres` : s.a && s.how !== 'size' ? `about ${s.a} acres` : ''].filter(Boolean);
 const shownSocs = () => socs.filter((s) => passes(s, sf)), socFiltered = () => !!sf.q || picked(sf).length > 0;
 const societies = (n) => `${num(n)} ${n === 1 ? 'society' : 'societies'}`;
@@ -226,15 +226,17 @@ const upcomingNear = (lat, lng, km = 2) => (news?.projects || []).filter((p) => 
 const growth = new Map(), growthAt = (lat, lng) => { if (!news) return null; const k = `${lat.toFixed(3)},${lng.toFixed(3)}`; if (!growth.has(k)) growth.set(k, upcomingNear(lat, lng, 3)); return growth.get(k); };
 function spotHealth(lat, lng, more = {}) {
   const q = squareOf(lat, lng), use = q && q.known > 20 ? Object.fromEntries(['home', 'shop', 'work', 'farm'].map((k) => [k, q[k]])) : null;
-  return health({ use, ...(q ? { low: q.low, green: q.green, steep: q.steep, hills: q.hills, river: q.river, near: q } : {}), life: life && lifeAt(life, lat, lng), km: kmApart(lat, lng, 30.3165, 78.0322), cases: casesNear(news?.cases || [], lat, lng, 1.2).length, upcoming: growthAt(lat, lng), ...more }, buyer);
+  return rate({ kind: 'plot', deal: 'buy', spot: true, use, ...(q ? { low: q.low, green: q.green, steep: q.steep, hills: q.hills, river: q.river, near: q } : {}), life: life && lifeAt(life, lat, lng), km: kmApart(lat, lng, 30.3165, 78.0322), cases: casesNear(news?.cases || [], lat, lng, 1.2).length, upcoming: growthAt(lat, lng), reach: reachOf(reach, lat, lng), ...more }, buyer);
 }
 const socScore = (s) => (s.hc !== undefined ? s.hc : (s.hc = s.lat && s.how !== 'none' ? spotHealth(s.lat, s.lng, { official: !!(s.rera || s.mdda) }) : null));
-/** Score of an advert: its place, its papers and its price. With only an area known, it is the score of that area. */
+/** What the ratings of an advert rest on. With only a long road or a whole town given, nothing about the place itself is judged. */
 function homeInput(h) {
-  const g = h.around, gap = h.kind === 'plot' && h.rate && h.usual ? Math.round((h.rate / h.usual - 1) * 100) : null;
-  return !g || h.wide ? null : { use: g.use || null, low: g.low, green: g.green, steep: g.steep, hills: g.hills, river: g.river, trees: g.trees, near: g.near, life: h.life, km: h.km, cases: h.cases, official: !!h.ap?.length, claim: !!h.appr?.length && !h.ap?.length, gap, rent: h.rent || null, vague: !['building', 'pin'].includes(h.loc), upcoming: growthAt(h.lat, h.lng) };
+  const g = (!h.wide && h.around) || {}, t = ratesOf(h), somewhere = h.lat && !h.wide;
+  return { ...g, kind: h.kind, deal: h.deal, life: somewhere ? h.life : null, km: h.km, cases: h.cases, official: !!h.ap?.length, flag: h.ap?.find((r) => r.flag)?.flag, claim: !!h.appr?.length && !h.ap?.length, gap: t.gap, gapFrom: t.from, rent: h.rent || null, upcoming: somewhere ? growthAt(h.lat, h.lng) : null, reach: somewhere ? reachOf(reach, h.lat, h.lng) : null, said: h.says?.includes('hills'), south: !!h.dist };
 }
-function rateHome(h) { const x = homeInput(h); h.hc = x && health(x, buyer); }
+const ratesOf = (h) => (h.rt ||= usualRates ? usualRates(h) : { rows: [], gap: null, from: 0 });
+const flagsOf = (h) => (h.fl ||= redFlags(h.wide ? { ...h, around: null } : h, { projects: h.lat && !h.wide ? growthAt(h.lat, h.lng) || [] : [], gap: ratesOf(h).gap, today: D.made }));
+function rateHome(h) { delete h.rt; delete h.fl; h.hc = rate(homeInput(h), buyer); }
 /** Change who the score is for: every score on the page follows. */
 function setBuyer(k) {
   buyer = k; store.set('buyer', k); $('buyer').value = k; $('buyer-why').textContent = BUYERS[k].why;
@@ -243,17 +245,12 @@ function setBuyer(k) {
   refreshSoc(); drawList();
 }
 let boxed = null;
-const meter = (p) => (p.score == null ? `<div class="meter"><span>${p.name}</span><i style="--w:0%"></i><span>?</span><small>${esc(p.facts.join(', '))}</small></div>` : `<div class="meter" style="--c:${gradeColor(p.score / 10)};--w:${p.score}%"><span>${p.name}</span><i></i><b>${(p.score / 10).toFixed(1)}</b><small>${esc(p.facts.join(', '))}</small></div>`);
-function healthBox(x, what) {
-  if (!x) return '';
-  boxed = { x, what }; return `<div class="hc-wrap">${hcInner(boxed)}</div>`;
-}
+const meter = (p) => `<div class="meter ${p.score == null ? 'none' : ''}" style="--c:${p.score == null ? '#8a8a8a' : gradeColor(p.score)};--w:${(p.score || 0) * 10}%"><span>${p.name}</span><i></i><b>${p.score == null ? '?' : p.score.toFixed(1)}</b><small>${esc(p.facts.join(' · '))}</small></div>`;
+function ratingBox(x, what) { boxed = { x, what }; return `<div class="hc-wrap">${hcInner(boxed)}</div>`; }
 function hcInner({ x, what }) {
-  const r = health(x, buyer), each = Object.entries(BUYERS).map(([k, v]) => { const t = health(x, k); return `<button class="chip ${k === buyer ? 'on' : ''}" data-buyer="${k}" aria-pressed="${k === buyer}">${v.name} <b>${t.score == null ? '?' : t.score.toFixed(1)}</b></button>`; }).join('');
-  const li = (l, k) => l.map((t) => `<li class="${k}">${esc(t)}</li>`).join('');
-  return `<p class="fine">Who is it for? Press one to change the score.</p><div class="chips who-for">${each}</div><div class="hc" style="--c:${r.score == null ? '#8a8a8a' : gradeColor(r.score)}"><div class="big-rate">${r.score == null ? '?' : r.score.toFixed(1)}<small>out of 10</small></div><div><b>${r.grade}</b><p class="fine">${buyer === 'all' ? '' : `For: ${BUYERS[buyer].name.toLowerCase()}. `}${BUYERS[buyer].why} ${what} ${r.checked} of ${r.of} checks had data.${r.capped ? ' A serious or open point below holds the score down.' : ''}</p></div></div>
-    ${r.pros.length ? `<h3>Good points</h3><ul class="pc">${li(r.pros, 'y')}</ul>` : ''}${r.cons.length ? `<h3>Bad points</h3><ul class="pc">${li(r.cons, 'n')}</ul>` : ''}${r.unknown.length ? `<h3>Not certain: ask or check</h3><ul class="pc">${li(r.unknown.map((t) => t[0].toUpperCase() + t.slice(1)), 'u')}</ul>` : ''}
-    <details class="mini"><summary>All ${r.of} checks</summary>${r.parts.map(meter).join('')}<p class="fine">Our own estimate from the land plans, OpenStreetMap, heights and news. It is not a valuation. ${BUYERS[buyer].why}</p></details>`;
+  const r = rate(x, buyer), c1 = r.score == null ? '#8a8a8a' : gradeColor(r.score);
+  return `<div class="hc" style="--c:${c1}"><div class="big-rate">${r.score == null ? '?' : r.score.toFixed(1)}</div><div><b>${r.grade}</b> <small>${r.known} of ${r.of} ratings known</small><label class="for">Overall for <select data-buyer aria-label="Who the overall rating is for">${Object.entries(BUYERS).map(([k, v]) => { const t = rate(x, k); return `<option value="${k}" ${k === buyer ? 'selected' : ''}>${v.name}${t.score == null ? '' : `: ${t.score.toFixed(1)}`}</option>`; }).join('')}</select></label></div></div>
+    ${r.parts.map(meter).join('')}<p class="fine">${r.pulled ? `${r.pulled} is weak, and that pulls the overall down. ` : ''}${what} ${BUYERS[buyer].why} Our own estimate from the official lists, land plans, OpenStreetMap, heights and news. It is not a valuation.</p>`;
 }
 
 // ---------- dealers ----------
@@ -261,9 +258,9 @@ const callBtns = (p) => (p ? `<a href="tel:+91${esc(p)}">Call ${esc(p.slice(0, 5
 const FROM_WHERE = { mb: 'Magicbricks is a property website. Owners and agents post there, and it shows the number after you sign in.', sy: 'Square Yards is a broker’s own website. You reach their agent, not the owner.', rei: 'RealEstateIndia is a property website. Send an enquiry there to get the number.', yt: 'A dealer’s video on YouTube.', fb: 'A Facebook post you added.', ig: 'An Instagram post you added.', my: 'You added this one yourself.' };
 const needBook = () => (book ? '' : '<p class="fine">Phone numbers are not on the public page. Load your contacts file once and they stay in this browser.</p><button class="ghost" data-book>Load my contacts file</button>');
 function contactBox(h) {
-  const f = !h.phone && sellerOf(h); if (f) return `<h3>Contact</h3><div class="near-firms">${firmRow(f, f.n)}</div><p class="fine">${FROM_WHERE[h.src]}</p>`;
-  const v = book?.video[h.id], main = book?.phones[h.dealer] || [], who = { owner: 'The owner', builder: 'The builder', agent: 'An agent', dealer: 'A dealer' }[h.by] || 'The seller';
-  return `<h3>Contact</h3><p>${h.dealer ? `<b>${esc(h.dealer)}</b>` : `${who} posted this`}. ${FROM_WHERE[h.src]}</p><div class="call">${h.phone ? `<a href="tel:${esc(h.phone.replace(/[^\d+]/g, ''))}">Call ${esc(h.phone)}</a>${wa(h.phone) ? `<a href="https://wa.me/${wa(h.phone)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}` : callBtns(v || main[0])}</div>${v && !main.includes(v) ? '<p class="fine">This number was seen in this video only, so it may be the owner’s.</p>' : ''}${h.src === 'yt' && !h.phone && !v && !main[0] ? (book ? '<p class="fine">No number in the video text. Watch the video or write a comment there.</p>' : needBook()) : ''}`;
+  const w = whoOf(h), v = h.src === 'yt' && book?.video[h.id], main = book?.phones[h.dealer] || [], also = [[h.src, h.url], ...Object.entries(h.also || {})].filter(([, u]) => u);
+  return `<h3>Who to call</h3><div class="dl big"><div>${w.firm ? `<button class="nm" data-firm="${w.firm.i}">${esc(w.name)} <small>${w.role}</small></button>` : `<span class="who1">${w.name ? `${esc(w.name)} <small>${w.role}</small>` : w.role}</span>`}${phoneBtns(w.phone, w.name || w.role)}</div></div>
+    ${also.length ? `<p class="fine">${also.length > 1 ? 'Listed at' : 'Listed on'} ${also.map(([k, u]) => link(u, k === 'yt' ? 'YouTube' : SOURCES[k].name.replace(' (added by you)', ''))).join(', ')}. ${also.length > 1 ? 'The sellers there may differ: compare their price.' : ''} ${w.phone ? '' : FROM_WHERE[h.src]}</p>` : ''}${v && w.phone === v && !main.includes(v) ? '<p class="fine">This number was seen in this video only, so it may be the owner’s.</p>' : ''}${h.src === 'yt' && !w.phone ? (book ? '<p class="fine">No number in the video text. Watch the video or write a comment there.</p>' : needBook()) : ''}`;
 }
 /** Who sells around a point: dealers with adverts there, then agents registered there. */
 const firmsNear = (lat, lng, km) => allFirms().map((f) => ({ f, hs: f.hs.filter((h) => h.lat && !h.wide && kmApart(h.lat, h.lng, lat, lng) <= km) })).filter((x) => x.hs.length).sort((a, b) => !!b.f.phones.length - !!a.f.phones.length || b.hs.length - a.hs.length).slice(0, 8);
@@ -289,7 +286,18 @@ function firmMore(f) {
 let dealSort = 'n', dealArea = '', dealMe = null, dealOpen = null, firms = [], firmKey = null;   // where you are is kept in memory only
 function allFirms() { const k = [book, dealers, items, items.length].map((x) => x); if (!firmKey || k.some((x, i) => x !== firmKey[i])) { firmKey = k; firms = firmRows(book, dealers.filter((d) => !book?.news.includes(d.name)), items); } return firms; }
 /** The agent or builder who listed a property on a website, when the site names them. */
-const sellerOf = (h) => (h.src === 'yt' ? null : allFirms().filter((f) => f.ids.includes(h.id)).sort((a, b) => a.kinds.includes('builder') - b.kinds.includes('builder'))[0]);
+let firmBy = new Map(), firmFor = null;
+const sellerOf = (h) => {
+  const l = allFirms(); if (l !== firmFor) { firmFor = l; firmBy = new Map(); for (const f of l) for (const id of f.ids) { const o = firmBy.get(id); if (!o || (o.kinds.includes('builder') && !f.kinds.includes('builder'))) firmBy.set(id, f); } }
+  return h.src === 'yt' ? null : firmBy.get(h.id);
+};
+const ROLE = { owner: 'Owner', builder: 'Builder', agent: 'Agent', dealer: 'Dealer' };
+/** Who to call about an advert: the name, what they are, and a 10 digit number if anybody published one. */
+function whoOf(h) {
+  const f = sellerOf(h), own = h.phone && wa(h.phone).slice(2), n = own || (f ? f.phones[0] : book?.video[h.id] || book?.phones[h.dealer]?.[0]) || '';
+  return { name: h.dealer || f?.name || '', role: ROLE[h.by] || (f && KINDNAME[f.kinds[0]]) || 'Seller', phone: n, firm: f };
+}
+const phoneBtns = (p, name) => (p ? `<a class="tel" href="tel:+91${esc(p)}" aria-label="Call ${esc(name)}">${TEL}${esc(p.slice(0, 5))} ${esc(p.slice(5))}</a><a class="wa" href="https://wa.me/91${esc(p)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(name)}">${WA}<span>WhatsApp</span></a>` : '');
 function wireFirms(el, redraw) {
   el.querySelectorAll('[data-firmp]').forEach((b) => (b.onclick = () => { const f = allFirms()[b.dataset.firmp]; showIds(f.hs, f.name); }));
   el.querySelectorAll('[data-firm]').forEach((b) => (b.onclick = () => { dealOpen = dealOpen === +b.dataset.firm ? null : +b.dataset.firm; redraw(); }));
@@ -380,7 +388,7 @@ function bindFilters() {
   $('days').onchange = (e) => change({ days: +e.target.value });
   $('reset').onclick = () => { $('q').value = ''; $('soc-q').value = ''; sf = { ...NO_FACETS }; purpose = 'any'; store.set('purpose', purpose); spot = null; closeDetail(); change({ ...DEFAULTS }); wholeCity(); };
   $('buyer').replaceChildren(...Object.entries(BUYERS).map(([k, v]) => new Option(v.name, k))); $('buyer').value = buyer; $('buyer-why').textContent = BUYERS[buyer].why; $('buyer').onchange = (e) => { store.set('sort2', (sort = e.target.value === 'all' ? 'best' : 'rated')); $('sort').value = sort; setBuyer(e.target.value); };
-  $('detail').addEventListener('click', (e) => { const b = e.target.closest('[data-buyer]'); if (b) setBuyer(b.dataset.buyer); });
+  $('detail').addEventListener('change', (e) => { if (e.target.matches('[data-buyer]')) setBuyer(e.target.value); });
   $('sort').replaceChildren(new Option('Best match first', 'best'), ...Object.entries(SORTS).map(([k, [n]]) => new Option(n, k)));
   $('sort').value = sort; $('group').value = group;
   $('sort').onchange = (e) => { store.set('sort2', (sort = e.target.value)); drawList(); };
@@ -469,25 +477,28 @@ const pane = (p) => (p === 'results' ? openRight(true) : phone() && (openLeft(''
 
 // ---------- right: matching properties ----------
 const priceText = (h) => (h.price ? `${h.calc ? '~' : ''}${formatINR(h.price)}${h.deal === 'rent' ? ' a month' : ''}` : h.rate ? `${inr(h.rate)} a gaj` : 'Price not given');
-const PLAN = { home: 'homes allowed', shop: 'shops, offices', work: 'industry', public: 'public use', farm: 'farm, green belt', open: 'park, water' };
-const planTag = (h) => { const u = ['plot', 'farm', 'house'].includes(h.kind) && h.uses?.find((k) => PLAN[k]); return u ? `<span class="plan" style="--c:${USES[u].color}" title="What the land plan mostly allows around it">Plan: ${PLAN[u]}</span>` : ''; };
 const apTag = (h) => { const o = (h.appr || []).filter((k) => !APPROVAL[k].claim), s2 = (h.appr || []).filter((k) => APPROVAL[k].claim && !o.includes(k === 'saysR' ? 'rera' : 'mdda')); return `${o.length ? `<span class="ok" title="Names a colony on the official list">${o.map((k) => k.toUpperCase()).join(' and ')} list</span>` : ''}${s2.length ? `<span class="claim" title="The seller’s claim, not checked">Seller says ${s2.map((k) => (k === 'saysR' ? 'RERA' : 'MDDA')).join(' and ')}</span>` : ''}`; };
-const locTag = (h) => `<span class="loc ${h.loc === 'building' || h.loc === 'pin' ? '' : 'vague'}" style="--c:${LOC[h.loc].color}">${h.mine && h.loc === 'pin' ? 'Your pin' : LOC[h.loc].short}</span>`;
-const srcText = (h) => [SOURCES[h.src].name, ...Object.keys(h.also || {}).map((s) => SOURCES[s].name)].join(' + ');
 const evTags = (h) => h.ev.filter((e) => e.said || c.setting.includes(e.k)).map((e) => `<span class="ev ${e.said ? '' : 'guess'}" title="${esc(e.said ? 'The seller says so' : `The land suggests it: ${e.why}`)}">${e.name}${e.said ? '' : '?'}</span>`).join('');
 const whyList = (r) => `<ul class="why">${r.good.map((t) => `<li class="y">${esc(t)}</li>`).join('')}${r.bad.map((t) => `<li class="n">${esc(t)}</li>`).join('')}${r.unknown.length ? `<li class="u">Not checked: ${esc(r.unknown.join(', ').toLowerCase())}</li>` : ''}</ul>`;
 const whyLine = (r) => `<p class="brief">${r.good.length ? `<span class="y">${esc(r.good.join(' · '))}</span>` : ''}${r.bad.length ? `<span class="n">${esc(r.bad.join(' · '))}</span>` : ''}</p>`;
+const typeText = (h) => `${h.bhk ? `${h.bhk}${h.bhk === 5 ? '+' : ''} BHK ` : ''}${{ house: h.bhk ? 'house' : 'House', plot: 'Plot', flat: h.bhk ? 'flat' : 'Flat', floor: h.bhk ? 'floor' : 'Builder floor', farm: 'Farm land', commercial: 'Commercial' }[h.kind]}`;
+const rateText = (h) => { const u = unitRate(h); return u ? `${inr(u.v)}/${u.unit}` : ''; };
+const shortDay = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(d.slice(0, 4) === D.made.slice(0, 4) ? {} : { year: '2-digit' }) });
+const flagChip = (f) => `<span class="fl ${f.lvl > 1 ? 'red' : ''}" title="${esc(f.why)}">${esc(f.t)}</span>`;
+const PLACE = { building: 'The society is on the map', pin: 'The seller’s own map pin', named: 'Only its name is known, not its point', area: 'Only the area is known', none: 'No place we know' };
 function card(h, r, i) {
   r = r?.good ? r : null;
-  const el = document.createElement('div');
-  el.className = 'card';
-  el.innerHTML = `<button class="open"><div class="top">${r ? `<span class="rank">${i + 1}</span>` : ''}<span class="price">${priceText(h)}</span>${h.price && h.rate ? `<small>${inr(h.rate)}/gaj</small>` : ''}${rateTag(h.hc)}</div>
-    <div class="t">${esc(homeTitle(h))}${sizeLabel(h) ? ` · ${esc(sizeLabel(h))}` : ''}</div>
-    <div class="tags">${apTag(h)}${locTag(h)}${planTag(h)}${h.society && h.area ? `<span>${esc(h.area.split(', ')[0])}</span>` : ''}<span>${esc(h.src === 'yt' && h.dealer ? `YouTube · ${h.dealer}` : srcText(h))}</span>${h.date ? `<span>${day(h.date)}</span>` : ''}${evTags(h)}${h.ask.length ? `<span class="warn">${pl(h.ask.length, 'thing')} to ask</span>` : ''}</div>${r ? whyLine(r) : ''}</button>
+  const el = document.createElement('div'), w = whoOf(h), fl = flagsOf(h), a = h.area?.split(', ')[0], name = w.name || w.role;
+  el.className = 'card prop';
+  el.innerHTML = `<button class="open"><span class="l1">${r ? `<i class="rank">${i + 1}</i>` : ''}<b>${typeText(h)}</b><span class="price">${h.price || !h.rate ? priceText(h) : 'Price not given'}</span>${rateTag(h.hc)}</span>
+    <span class="l2">${[rateText(h), esc(sizeLabel(h) || '')].filter(Boolean).map((t) => `<span>${t}</span>`).join('') || '<span>Size not given</span>'}${h.date ? `<time>${shortDay(h.date)}</time>` : '<time>No date</time>'}</span>
+    <span class="l2 at" title="${PLACE[h.loc]}"><i class="loc ${h.loc === 'building' || h.loc === 'pin' ? '' : 'vague'}" style="--c:${LOC[h.loc].color}"></i><span>${esc([h.society, a !== h.society && a, h.town !== 'dehradun' && TOWNS[h.town]?.name !== a && TOWNS[h.town]?.name].filter(Boolean).join(', ') || 'Place not given')}</span></span>
+    <span class="fls">${apTag(h)}${fl.slice(0, 3).map(flagChip).join('')}${fl.length > 3 ? `<span class="fl">+${fl.length - 3}</span>` : ''}${evTags(c.setting.length ? h : { ev: [] })}</span>${r ? whyLine(r) : ''}</button>
+    <div class="dl"><div><span class="who1" title="${esc(name)}">${w.name ? `${esc(w.name)} <small>${w.role}</small>` : w.role}</span>${phoneBtns(w.phone, name) || (h.url ? link(h.url, `${h.src === 'yt' ? 'Ask on' : 'Contact on'} ${SOURCES[h.src].name.replace(/ (dealers|\(added by you\))/, '')}`) : '<small>No number</small>')}</div></div>
     <div class="acts"><button data-a="save" class="${saved.has(h.id) ? 'on' : ''}" title="Save" aria-label="Save" aria-pressed="${saved.has(h.id)}">${saved.has(h.id) ? '♥' : '♡'}</button><button data-a="hide" title="${hidden.has(h.id) ? 'Bring back' : 'Hide this property'}" aria-label="${hidden.has(h.id) ? 'Bring back' : 'Hide this property'}">${hidden.has(h.id) ? '↺' : '✕'}</button></div>`;
   el.querySelector('.open').onclick = () => show(h.id);
   el.onmouseenter = () => mark(h);
-  el.querySelector('.acts').onclick = (e) => { const a = e.target.dataset.a; if (a) toggle(a === 'save' ? saved : hidden, a === 'save' ? 'saved' : 'hidden', h.id); };
+  el.querySelector('.acts').onclick = (e) => { const a2 = e.target.dataset.a; if (a2) toggle(a2 === 'save' ? saved : hidden, a2 === 'save' ? 'saved' : 'hidden', h.id); };
   return el;
 }
 function toggle(set, k, id) { set.has(id) ? set.delete(id) : set.add(id); store.set(k, [...set]); if (k === 'hidden' && set.has(id)) toast('Hidden. Find it under Saved.'); apply(); }
@@ -581,7 +592,7 @@ function show(id, fly = true) {
   const h = byId.get(id);
   if (!h) return;
   openId = id; area = null;
-  const g = h.around, a = h.area?.split(', ')[0], m = a && D.plot_rates[a], cr = a && D.circle[a], land = ['plot', 'house', 'farm'].includes(h.kind), name = h.society || a, n = g?.near || {};
+  const g = h.around, a = h.area?.split(', ')[0], cr = a && D.circle[a], land = ['plot', 'house', 'farm'].includes(h.kind), name = h.society || a, n = g?.near || {};
   const where = { building: `The map point is that of <b>${esc(h.society)}</b>. ${h.kind === 'plot' ? 'The plot inside it is not known: ask for the plot number.' : 'Ask for the block and flat number.'}`,
     pin: h.mypin ? 'You set this point yourself.' : h.mine ? `You recorded this point${h.acc ? `, right to within about ${h.acc < 100 ? `${Math.max(5, h.acc)} m` : far(h.acc)}` : ''}.` : 'This listing has its own point, given by the seller. It can be rough. Ask for a live location before you travel.',
     named: `It names <b>${esc(h.society)}</b>, but we have no point for it. The map shows the area’s centre. Search the name on Google Maps.`,
@@ -589,38 +600,47 @@ function show(id, fly = true) {
     none: h.clash ? `${esc(h.clash)}. We do not trust either.` : 'It names no place we know. Ask the seller before anything else.' }[h.loc];
   const g2 = h.society ? `${h.society}, ${a || ''}, ${TOWNS[h.town]?.name || 'Dehradun'}` : null, yt = h.src === 'yt' && /[?&]v=([\w-]{11})|youtu\.be\/([\w-]{11})/.exec(h.url || ''), vid = yt && (yt[1] || yt[2]);
   const more = h.lat && !h.wide && h.price ? items.filter((x) => x.id !== id && x.deal === h.deal && x.kind === h.kind && x.lat && !x.wide && x.price && !hidden.has(x.id) && x.price >= h.price * 0.75 && x.price <= h.price * 1.25 && kmApart(h.lat, h.lng, x.lat, x.lng) <= 3).sort((x, y) => (x.loc === 'area') - (y.loc === 'area') || (y.date || '').localeCompare(x.date || '')).slice(0, 4) : [];
-  const facts = [['Price', `${priceText(h)}${h.calc ? ' <small>rate × size</small>' : ''}`], ['Size', esc(sizeLabel(h) || '')], ['Rate', h.rate && `${inr(h.rate)}/gaj`], ['Road', h.road_ft ? `${h.road_ft} ft` : h.road ? `${h.road} m` : ''], ['Facing', esc(h.facing || '')], ['Ownership', esc(h.own || '')], ['Furnishing', esc(h.furnished || '')], ['Status', esc(h.status || '')], ['Seller', esc(h.dealer || h.by || '')], ['Posted', h.date ? day(h.date) : 'No date']].filter((x) => x[1]);
-  const vs = h.kind === 'plot' && h.rate && h.usual ? Math.round((h.rate / h.usual - 1) * 100) : null;
+  const T = ratesOf(h), R = reachOf(reach, h.lat, h.lng), fl = flagsOf(h), u = unitRate(h), vague = h.loc !== 'building' && h.loc !== 'pin', dash = '<i>Not given</i>';
+  const facts = [['Price', `${priceText(h)}${h.calc ? ' <small>rate × size</small>' : ''}`], ['Rate', rateText(h) || dash], ['Size', esc(sizeLabel(h) || '') || dash], ['Road', h.road_ft ? `${h.road_ft} ft` : h.road ? `${h.road} m` : dash], ['Facing', esc(h.facing || '') || dash], ['Ownership', esc(h.own || '') || dash], ...(['plot', 'farm'].includes(h.kind) ? [] : [['Furnishing', esc(h.furnished || '') || dash], ['Status', esc(h.status || '') || dash]]), ['Posted', h.date ? day(h.date) : 'No date']];
+  const fold = (t, body, open = false) => (body ? `<details class="mini"${open ? ' open' : ''}><summary>${t}</summary>${body}</details>` : '');
+  const kms = R && !h.wide ? reach.places.map(([k, name2]) => [name2, R.km[k]]).filter(([, v]) => v != null) : [];
+  const usualRow = (r) => `<tr class="${r.key === T.key ? 'me' : ''}"><td>${r.name}</td><td>${r.unit === 'a month' ? `${formatINR(r.mid)} a month` : `${inr(r.mid)}/${r.unit.slice(2)}`}<small>${r.unit === 'a month' ? `${formatINR(r.lo)} to ${formatINR(r.hi)}` : `${inr(r.lo)} to ${inr(r.hi)}`} · ${r.n} adverts</small></td></tr>`;
+  const said = h.title || h.text || h.note, checks = [...h.ask, ...h.prob.filter((k) => ['power', 'dirty', 'jam', 'rail'].includes(k)).map((k) => `${CHECKS[k].name}.`)];
   $('detail').innerHTML = `<div class="row"><button class="link" id="back">← Back to the list</button><span class="acts" style="position:static"><button id="d-save" class="${saved.has(id) ? 'on' : ''}" title="Save" aria-label="Save">${saved.has(id) ? '♥' : '♡'}</button><button id="d-hide" title="Hide this property" aria-label="Hide this property">✕</button></span></div>
-    <h2>${esc(homeTitle(h))}</h2><p class="fine">${esc([h.area, h.city, h.km != null && `${h.km} km from Dehradun’s centre`].filter(Boolean).join(' · '))}</p>
-    ${vid ? `<a class="shot" style="display:block" href="${esc(h.url)}" target="_blank" rel="noopener" aria-label="Watch the video"><img alt="Video picture" src="https://i.ytimg.com/vi/${vid}/hqdefault.jpg" style="width:100%;height:auto;top:50%;transform:translateY(-50%)"><small>Seller’s video on YouTube</small></a>` : ''}
-    ${h.lat ? shot(h.lat, h.lng, doubt(h)) : ''}
-    <div class="locbox" style="--c:${LOC[h.loc].color}"><b>${h.mypin || (h.mine && h.loc === 'pin') ? 'Exact place, set by you' : LOC[h.loc].name}</b><br>${where} <button class="link" id="d-pin">${h.mypin ? 'Change the point' : 'Set the exact place'}</button></div>
-    ${contactBox(h)}
-    <h3>Our score</h3>${healthBox(homeInput(h), h.loc === 'building' || h.loc === 'pin' ? 'For this place, its papers and price.' : 'Only the area is known, so this is the score of the area.') || (h.dist ? '<p class="fine">No score here. Our land plan, flood and height data cover only the Dehradun side, not Haridwar district. Check the land with <a target="_blank" rel="noopener" href="https://www.onlinehrda.com/">HRDA</a> before you pay.</p>' : '<p class="fine">The place is too vague to score. Ask the seller for the exact spot.</p>')}
-    ${h.soc && socOf.get(h.soc) ? `<p><button class="ghost" id="d-soc">See the society: ${esc(socOf.get(h.soc).name)}</button></p>` : ''}
+    <h2>${esc(homeTitle(h))}</h2><p class="fine">${esc([h.area, h.city].filter(Boolean).join(' · '))}</p>
     <div class="facts">${facts.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+    ${contactBox(h)}
+    <div class="btns">${vid ? link(h.url, 'Watch the video') : h.url ? link(h.url, h.src === 'my' ? 'Open the link' : 'Open the advert') : ''}${h.lat && !h.wide ? link(`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}`, 'Directions') : ''}${g2 ? link(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(g2)}`, 'Find on Google Maps') : ''}${h.soc && socOf.get(h.soc) ? '<button class="ghost" id="d-soc">See the society</button>' : ''}</div>
 
-    <div class="btns">${h.url ? link(h.url, h.src === 'yt' ? 'Watch the video' : h.src === 'my' ? 'Open the link' : `Open on ${SOURCES[h.src].name.replace(' (added by you)', '')}`) : h.lat ? link(`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}`, 'Directions') : ''}${Object.entries(h.also || {}).map(([s, u]) => link(u, SOURCES[s].name)).join('')}${g2 ? link(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(g2)}`, 'Find by name on Google Maps') : ''}</div>
-    ${h.title || h.text || h.note ? `<h3>${h.mine ? 'Your note' : 'In the seller’s words'}</h3><p>${esc(h.text || h.title || h.note)}</p>` : ''}
-    ${h.ask.length || h.prob.length || h.cases ? `<h3>Check before you visit</h3><ul class="warn">${[...h.ask, ...h.prob.filter((k) => ['power', 'dirty', 'jam', 'rail'].includes(k)).map((k) => `${CHECKS[k].name}.`), ...(h.cases ? [`${pl(h.cases, 'illegal plotting case')} within 1.2 km. Check the plot in MDDA’s list.`] : [])].map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-    ${pickOf(id) ? `<h3>Why it ranks ${best.pick.indexOf(pickOf(id)) + 1}, ${pickOf(id).score}% fit</h3>${whyList(pickOf(id))}` : ''}
-    <h3>Approval</h3>${h.ap?.length ? h.ap.map((r) => `<p><span class="ok">${esc(r.name)}</span> is on the official list: ${esc(officialText(r))}. ${r.rera ? link(RERA, 'RERA list') : ''} ${r.mdda ? link(MDDAL, 'MDDA list') : ''}</p>`).join('') + '<p class="fine">Matched by name. Ask for the number, and check that this phase and plot are in it.</p>' : h.appr?.length ? `<p>The seller says ${h.appr.map((k) => (k === 'saysR' ? 'RERA registered' : 'MDDA approved')).join(' and ')}. We found no matching colony on the official lists. Ask for the approval number.</p>` : '<p>No approval named in the advert, and no colony name we could match. Ask for the number.</p>'}
-    <h3>Price check</h3>${table([['Against the usual rate', vs != null && `${vs === 0 ? 'The same' : `${Math.abs(vs)}% ${vs > 0 ? 'above' : 'below'}`} <small>usual here ${inr(h.usual)} a gaj, from ${m[0]} different offers</small>`], [`Usual asking rate, ${esc(a)}`, vs == null && land && h.deal === 'buy' && m && `${inr(m[1])} a gaj <small>${m[0]} different offers. ${m[0] < 6 ? 'Too few to judge this price.' : 'This road or area is too long to judge one price by it.'}</small>`], ['Government circle rate', land && h.deal === 'buy' && cr && `${inr(cr[0])}${cr[1] !== cr[0] ? ` to ${inr(cr[1])}` : ''} a gaj`], ['Similar homes rent for', h.rent && `${inr(h.rent.month)} a month <small>${h.rent.n} homes within 2 km. That is ${h.rent.pct}% of the price a year, before costs.</small>`], ['Old price', h.was && `${formatINR(h.was)} <small>left in the page address</small>`], ['Same details posted', h.same > 1 && `${h.same} times`], ['RERA', h.rera && 'Mentioned. Check the number on UK RERA.']]) || ''}${vs == null && !m && !cr && !h.rent ? '<p class="fine">Too few similar homes here to compare.</p>' : ''}
-    <h3>Master plan ${h.loc === 'pin' || h.loc === 'building' ? 'around it' : `around ${esc(a || 'it')}`}</h3>${g?.use ? `${useBar(g.use, '%')}<p class="fine">${g.plan === 2041 ? '2041 draft' : g.plan ? '2031 valley plan' : 'Read from the 500 m square around it, not the point itself. Within'}${g.plan ? ', within' : ' about'} ${h.loc === 'pin' ? 100 : h.loc === 'building' ? 250 : 700} m. Ask for the land-use certificate of the exact plot.</p>` : `<p class="fine">${h.wide ? 'The place is too wide to judge.' : 'No plan we can read covers this place.'} Ask MDDA for the land-use certificate.</p>`}
-    ${h.life ? sides(h.life, g, h.km) : ''}
-    ${h.ev.length ? `<h3>Views</h3><ul>${h.ev.map((e) => `<li>${e.name}: ${[e.said && 'the seller says so', e.land && `the land suggests it, ${esc(e.why)}`].filter(Boolean).join('; ')}</li>`).join('')}</ul>` : ''}
-    ${h.life ? `<details class="mini"><summary>Every distance</summary>${table([...placeRows(h.life), ['Traffic jam spot', `${far(h.life.jam[0])} <small>${esc(h.life.jam[1])}</small>`], ['Railway line', far(h.life.rail)], ...roadRows(n)])}<p class="fine">${h.loc === 'area' || h.loc === 'named' ? 'Measured from the area’s centre, not the property. ' : ''}${traffic(h.lat, h.lng)}</p></details>` : ''}
-    ${g ? `<details class="mini"><summary>The land itself</summary>${table([['Height', `${num(g.elev)} m`], ['Nearest river', `about ${num(g.river)} m`], ['Low ground by a river', `${g.low}%`], ['Forest, park, military', `${g.green}%`], ['Steep, 15° or more', `${g.steep}%`]])}<p class="fine">Heights: Copernicus. Rivers and forest: OpenStreetMap.</p></details>` : ''}
-    ${h.lat && !h.wide ? nearby(h.lat, h.lng) : ''}
-    ${land && h.deal === 'buy' ? '<h3>Papers to see before paying</h3><ul><li>Land-use certificate and approved layout from MDDA</li><li>Khatauni in the seller’s name, and earlier sale deeds</li><li>No-dues and encumbrance record</li></ul><p class="fine">A common checklist. Have a local lawyer confirm it.</p>' : ''}
+    <h3>Red flags</h3>${fl.length ? `<ul class="flags">${fl.map((f) => `<li>${flagChip(f)}<span>${esc(f.why)}</span></li>`).join('')}</ul>${h.cases ? `<p class="fine">${link('https://mddaonline.in/index.php/illegal-unauthorized-plotting/', 'MDDA’s list of illegal plotting')}</p>` : ''}` : '<p class="fine">None that we can see. Still check the papers.</p>'}
+
+    <h3>Ratings, out of 10</h3>${ratingBox(homeInput(h), h.wide || !h.lat ? 'The place is not known, so only the advert itself is rated.' : vague ? 'Only the area is known, so the place is rated by the land around the middle of the area.' : 'Rated for this place.')}${h.dist ? '<p class="fine">Our land plan, flood and height data cover only the Dehradun side, not Haridwar district. Check the land with <a target="_blank" rel="noopener" href="https://www.onlinehrda.com/">HRDA</a> before you pay.</p>' : ''}
+
+    <h3>Usual rates ${esc(T.label || 'here')}</h3>${T.rows.length || cr ? `<table class="usual">${T.rows.map(usualRow).join('')}${land && h.deal === 'buy' && cr ? `<tr><td>Government circle rate</td><td>${inr(cr[0])}${cr[1] !== cr[0] ? ` to ${inr(cr[1])}` : ''}/gaj</td></tr>` : ''}</table>` : '<p class="fine">Too few adverts here to say.</p>'}
+    <p class="fine">${u ? `This one asks ${inr(u.v)}/${u.unit}${T.gap == null ? '' : `, ${T.gap === 0 ? 'the usual rate' : `<b>${Math.abs(T.gap)}% ${T.gap > 0 ? 'above' : 'below'}</b> the usual rate`}`}. ` : ''}${T.long ? 'This road or town is very long, so do not judge one price by it. ' : ''}Asking rates from adverts, not sale prices. The range is the middle half.</p>
+    ${table([['Similar homes rent for', h.rent && `${inr(h.rent.month)} a month <small>${h.rent.n} homes within 2 km. That is ${h.rent.pct}% of the price a year, before costs.</small>`], ['Old price', h.was && `${formatINR(h.was)} <small>left in the page address</small>`], ['Same details posted', h.same > 1 && `${h.same} times`], ['RERA', h.rera && 'Mentioned. Check the number on UK RERA.']])}
+
+    <h3>Distances</h3>${kms.length ? `<div class="kms">${kms.map(([n2, v]) => `<div><span>${esc(n2)}</span><b>${v < 10 ? v.toFixed(1) : Math.round(v)} km</b></div>`).join('')}</div><p class="fine">${R.line ? 'Straight lines, the road is longer.' : 'By road.'} * is the Kirsali point on Sahastradhara Road, as the chowk is not on OpenStreetMap.${vague ? ` From the middle of ${esc(a || 'the area')}, not the exact property.` : ''} ${traffic(h.lat, h.lng)}</p>` : `<p class="fine">${h.wide ? `Only “${esc(a)}” is given, too wide an area to measure from.` : 'The place is not known.'} Ask the seller for the exact spot.</p>`}
+
+    <h3>Location</h3><div class="locbox" style="--c:${LOC[h.loc].color}"><b>${LOC[h.loc].name}</b><p>${where}</p>${h.mine ? '' : `<button class="link" id="d-pin">${h.mypin ? 'Change your pin' : 'I know the exact place'}</button>`}</div>
+    <h3>Approval</h3>${h.ap?.length ? h.ap.map((r) => `<p><span class="ok">${esc(r.name)}</span> is on the official list: ${esc(officialText(r))}. ${r.rera ? link(RERA, 'RERA list') : ''} ${r.mdda ? link(MDDAL, 'MDDA list') : ''}</p>`).join('') + '<p class="fine">Matched by name. Ask for the number, and check that this phase and plot are in it.</p>' : `<p>${h.appr?.length ? `The seller says ${h.appr.map((k) => (k === 'saysR' ? 'RERA registered' : 'MDDA approved')).join(' and ')}. We found no matching colony on the official lists.` : 'No approval named in the advert, and no colony name we could match.'} Ask for the approval number and check it on the ${link(RERA, 'RERA list')} and ${link(MDDAL, 'MDDA list')}.</p>`}
+
+    ${fold(`Check before you visit (${checks.length})`, checks.length ? `<ul class="warn">${checks.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '')}
+    ${fold(h.mine ? 'Your note' : 'In the seller’s words', said ? `<p>${esc(h.text || h.title || h.note)}</p>` : '')}
+    ${pickOf(id) ? fold(`Why it ranks ${best.pick.indexOf(pickOf(id)) + 1}, ${pickOf(id).score}% fit`, whyList(pickOf(id))) : ''}
+    ${fold(`Land plan ${vague ? `around ${esc(a || 'it')}` : 'around it'}`, g?.use ? `${useBar(g.use, '%')}<p class="fine">${g.plan === 2041 ? '2041 draft' : g.plan ? '2031 valley plan' : 'Read from the 500 m square around it, not the point itself. Within'}${g.plan ? ', within' : ' about'} ${h.loc === 'pin' ? 100 : h.loc === 'building' ? 250 : 700} m. Ask for the land-use certificate of the exact plot.</p>` : `<p class="fine">${h.wide ? 'The place is too wide to judge.' : 'No plan we can read covers this place.'} Ask MDDA for the land-use certificate.</p>`)}
+    ${fold('Living here, and views', `${h.life ? sides(h.life, g, h.km) : ''}${h.ev.length ? `<ul>${h.ev.map((e) => `<li>${e.name}: ${[e.said && 'the seller says so', e.land && `the land suggests it, ${esc(e.why)}`].filter(Boolean).join('; ')}</li>`).join('')}</ul>` : ''}`)}
+    ${h.life ? fold('Schools, hospitals, roads and more', `${table([...placeRows(h.life), ['Traffic jam spot', `${far(h.life.jam[0])} <small>${esc(h.life.jam[1])}</small>`], ['Railway line', far(h.life.rail)], ...roadRows(n)])}<p class="fine">Straight lines. ${vague ? 'Measured from the area’s centre, not the property.' : ''}</p>`) : ''}
+    ${g ? fold('The land itself', `${table([['Height', `${num(g.elev)} m`], ['Nearest river', `about ${num(g.river)} m`], ['Low ground by a river', `${g.low}%`], ['Forest, park, military', `${g.green}%`], ['Steep, 15° or more', `${g.steep}%`]])}<p class="fine">Heights: Copernicus. Rivers and forest: OpenStreetMap.</p>`) : ''}
+    ${h.lat && !h.wide ? fold('Government projects and cases near', nearby(h.lat, h.lng)) : ''}
+    ${land && h.deal === 'buy' ? fold('Papers to see before paying', '<ul><li>Land-use certificate and approved layout from MDDA</li><li>Khatauni in the seller’s name, and earlier sale deeds</li><li>No-dues and encumbrance record</li></ul><p class="fine">A common checklist. Have a local lawyer confirm it.</p>') : ''}
     ${more.length ? '<h3>Similar nearby</h3><div id="d-more"></div>' : ''}
     ${h.mine ? '<p class="row"><button class="ghost" id="d-edit">Change this entry</button><button class="link warn" id="d-del">Delete it</button></p>' : ''}`;
   $('d-more')?.replaceChildren(...more.map((x) => card(x)));
   openPanel();
   $('d-save').onclick = () => { toggle(saved, 'saved', id); show(id, false); };
   $('d-hide').onclick = () => { toggle(hidden, 'hidden', id); closeDetail(); };
-  $('d-pin').onclick = () => { $('pin-error').textContent = ''; $('pin').dataset.id = id; $('pin-name').textContent = homeTitle(h); $('pin').showModal(); };
+  if ($('d-pin')) $('d-pin').onclick = () => { $('pin-error').textContent = ''; $('pin').dataset.id = id; $('pin-name').textContent = homeTitle(h); $('pin').showModal(); };
   if (h.mine) $('d-edit').onclick = () => openOwn(h);
   if ($('d-soc')) $('d-soc').onclick = () => openSoc(h.soc);
   if (h.mine) $('d-del').onclick = () => { mine = mine.filter((x) => x.id !== id); store.set('mine', mine); items = items.filter((x) => x.id !== id); byId.delete(id); closeDetail(); apply(); };
@@ -674,11 +694,11 @@ async function showArea(x, t = areas.find((y) => y.name === x.name && y.lat === 
   const ids = t ? t.ids : list.filter((h) => h.lat && !h.wide && kmApart(h.lat, h.lng, x.lat, x.lng) * 1000 <= r).map((h) => h.id), was = places.findIndex((p) => p.lat === x.lat && p.lng === x.lng), q = `${x.lat.toFixed(6)},${x.lng.toFixed(6)}`;
   const zone = f.z41 ? `${gov.zones2041[f.z41]} <small>2041 draft</small>` : f.z31 ? `${gov.zones2031[f.z31]} <small>2031 plan${f.rough ? ', roughly placed sheet' : ''}</small>` : 'No plan we can read here';
   const so = x.soc && socOf.get(x.soc), here2 = L.covered > 40 ? Object.fromEntries(Object.entries(L.use).map(([k, v]) => [k, (100 * v) / Math.max(1, L.acres)])) : null, stop = !f.far && f.river < 30 ? 'The marked spot is on or beside a river' : f.wood || f.protected || f.reserved ? 'The marked spot is in forest, park or military land' : '';
-  const hc = ({ here, use: here2, low: L.low, green: L.green, steep: L.steep, hills: near?.hills, river: f.far ? 6000 : f.river, near: near || {}, onRiver: stop, life: l, km, cases: casesNear(news?.cases || [], x.lat, x.lng, 1.2).length, official: !!(so && (so.rera || so.mdda)), upcoming: growthAt(x.lat, x.lng) });
+  const hc = ({ kind: 'plot', deal: 'buy', spot: true, over: near?.over, elev: L.elev[1], reach: reachOf(reach, x.lat, x.lng), here, use: here2, low: L.low, green: L.green, steep: L.steep, hills: near?.hills, river: f.far ? 6000 : f.river, near: near || {}, onRiver: stop, life: l, km, cases: casesNear(news?.cases || [], x.lat, x.lng, 1.2).length, official: !!(so && (so.rera || so.mdda)), upcoming: growthAt(x.lat, x.lng) });
   const socNear = so ? [] : socs.filter((s) => s.lat && s.how !== 'village' && kmApart(s.lat, s.lng, x.lat, x.lng) < 1).sort((a, b) => kmApart(a.lat, a.lng, x.lat, x.lng) - kmApart(b.lat, b.lng, x.lat, x.lng)).slice(0, 5);
   $('detail').innerHTML = `<div class="row"><button class="link" id="back">← Back to the list</button></div>
     <h2>${esc(x.name)}</h2>${so ? socBox(so) : ''}<div class="verdict" style="--c:${here ? (here === 'home' ? YES : USES[here].color) : '#b9b4a8'}">${here ? `Plan at this exact spot: ${USES[here].name.toLowerCase()}` : 'No plan we can read at this spot'}<small>${MEANS[here || 'none']}</small></div><p class="fine">${t ? `Suggested area for “${PURPOSES[purpose].name.toLowerCase()}”. ${t.fit}% fit, ${num(t.acres)} acres that fit. The marked spot is its middle.` : `${km.toFixed(1)} km from the city centre. Click anywhere on the map to read another spot.`}</p>
-    <h3>Health check of this place</h3>${healthBox(hc, '')}
+    <h3>Ratings of this place</h3>${ratingBox(hc, '')}
     ${shot(x.lat, x.lng, r)}
     <div class="row"><div class="line"><label for="a-r">Look within</label><select id="a-r">${[250, 500, 1000, 2000].map((v) => `<option value="${v}" ${v === r ? 'selected' : ''}>${far(v === 1000 || v === 2000 ? v : v)}</option>`).join('')}</select></div><button class="solid" id="a-save">${was < 0 ? 'Save this area' : 'Remove from saved'}</button></div>
     ${was < 0 ? '' : `<label class="fine">Your note<input class="note" id="a-note" maxlength="200" value="${esc(places[was].note || '')}"></label>`}
@@ -921,14 +941,14 @@ function ground(h) {
   const use = Object.fromEntries(['home', 'shop', 'work', 'farm'].filter((k) => q[k] > 0).map((k) => [k, q[k]]));
   D.places[(h.g = `own${h.id}`)] = { elev: q.elev, steep: q.steep, low: q.low, green: q.green, river: q.river, hills: q.hills, near: q, ...(q.known > 20 && Object.keys(use).length ? { use } : {}) };
 }
-function addItems(rows) { for (const h of rows) { setPin(h); if ((h.mine || h.mypin) && h.loc === 'pin') ground(h); prepare(h, D, news?.cases, life); rateHome(h); items.push(h); byId.set(h.id, h); } }
+function addItems(rows) { for (const h of rows) { setPin(h); if ((h.mine || h.mypin) && h.loc === 'pin') ground(h); prepare(h, D, news?.cases, life); if (usualRates) rateHome(h); items.push(h); byId.set(h.id, h); } }
 async function boot() {
   const get = (f) => fetch(BASE + f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
   bindFilters(); bindLayers(); layout();
   let soc, deal;
-  try { let grid; [D, gov, news, life, grid, roads, appr, soc, deal, book] = await Promise.all([get('dehradun-finder.json'), ...['gov', 'news', 'life', 'grid'].map((k) => get(`gov/${k}.json`).catch(() => null)), get('gov/upcoming.geojson').catch(() => null), get('gov/approved.json').catch(() => null), get('societies.json').catch(() => null), get('dealers.json').catch(() => null), get('private/contacts.json').then(cleanContacts).catch(() => null)]); book ||= cleanContacts({ kind: 'dpf-contacts', ...store.get('contacts', {}) }); if (!Object.keys(book?.phones || {}).length) book = null; dealers = deal?.rows || []; { const by = new Map((appr?.rows || []).map((r) => [r.id, r])); for (const h of D.items) { h.ap = (appr?.match[h.id] || []).map((id) => by.get(id)).filter(Boolean); h.appr = approvalOf(h.ap, appr?.says[h.id]); } } if (grid) { sq = squares(grid, life); names = grid.names; } }
+  try { let grid; [D, gov, news, life, grid, roads, appr, soc, deal, reach, book] = await Promise.all([get('dehradun-finder.json'), ...['gov', 'news', 'life', 'grid'].map((k) => get(`gov/${k}.json`).catch(() => null)), get('gov/upcoming.geojson').catch(() => null), get('gov/approved.json').catch(() => null), get('societies.json').catch(() => null), get('dealers.json').catch(() => null), get('gov/reach.json').catch(() => null), get('private/contacts.json').then(cleanContacts).catch(() => null)]); book ||= cleanContacts({ kind: 'dpf-contacts', ...store.get('contacts', {}) }); if (!Object.keys(book?.phones || {}).length) book = null; dealers = deal?.rows || []; { const by = new Map((appr?.rows || []).map((r) => [r.id, r])); for (const h of D.items) { h.ap = (appr?.match[h.id] || []).map((id) => by.get(id)).filter(Boolean); h.appr = approvalOf(h.ap, appr?.says[h.id]); } } if (grid) { sq = squares(grid, life); names = grid.names; } }
   catch { $('count').textContent = ''; $('count-word').textContent = 'Could not load'; return $('list').replaceChildren(note('The property list did not load. Reload the page to try again.')); }
-  addItems(D.items); addItems(mine.map((x) => ({ ...x }))); addRents(items); for (const h of items) rateHome(h);
+  addItems(D.items); addItems(mine.map((x) => ({ ...x }))); addRents(items); usualRates = ratesBook(items, D.wide); for (const h of items) rateHome(h);
   for (const h of items) if (h.loc === 'area' && h.lat) areaAt[h.area.split(', ')[0]] ||= { lat: h.lat, lng: h.lng, ...(h.wide ? { wide: h.wide } : {}), ...(h.g ? { g: h.g } : {}) };
   $('area-list').replaceChildren(...Object.keys(areaAt).sort().map((a) => new Option(a)));
   $('about').innerHTML = `${num(D.items.length)} properties, collected up to ${day(D.made)}. YouTube videos from ${day(D.youtube[0])}.  ~ means rate × size.`;
