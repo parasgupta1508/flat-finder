@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dehradun Property Finder</title>
 <meta name="description" content="Plots, houses and flats around Dehradun from property sites and YouTube dealers on one map, with how sure the location is and what the land is like.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 26 12 9l6 9 4-6 8 14z' fill='%230b7a4b'/></svg>">
-<script>if (/[?&](open|list|preset|city|view)=/.test(location.search)) location.replace('classic.html' + location.search);</script>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 26 12 9l6 9 4-6 8 14z' fill='%23b8430f'/></svg>">
 </head>
 <body data-pane="map">
 <nav class="tabs" aria-label="Panels"><button data-p="filters">Filters</button><button data-p="map">Map</button><button data-p="results">Properties <b id="tab-n"></b></button></nav>
@@ -14,51 +13,59 @@
 <aside id="filters" aria-label="Filters and map layers">
   <header>
     <h1>Dehradun Property Finder</h1>
-    <input id="q" type="search" placeholder="Area, society or dealer" autocomplete="off" aria-label="Search area, society or dealer">
-    <div class="row"><span id="active" class="fine"></span><button class="link" id="reset">Clear filters</button></div>
+    <div class="seg" id="side"></div>
   </header>
-  <div class="scroll">
-    <details open><summary>What you want<em id="s-want"></em></summary><div class="in">
+
+  <div class="scroll" data-side="filters">
+    <div class="main">
+      <input id="q" type="search" placeholder="Search area, society or dealer" autocomplete="off" aria-label="Search area, society or dealer">
       <div class="seg" id="mode"></div>
-      <div class="chips" id="kinds"></div>
-      <div class="line" id="bhk-row"><label>BHK</label><div class="chips tight" id="bhk"></div></div>
-      <div class="line"><label for="min" id="unit">₹ lakh</label><input id="min" type="number" min="0" step="any" placeholder="any" aria-label="Lowest price"><span>to</span><input id="max" type="number" min="0" step="any" placeholder="any" aria-label="Highest price"></div>
+      <h3 id="t-type">Type <small>pick none for all homes</small></h3><div class="chips grid" id="kinds" role="group" aria-labelledby="t-type"></div>
+      <h3>Price, <span id="unit">₹ lakh</span></h3>
+      <div class="range"><input id="min" type="number" min="0" step="any" placeholder="Lowest" aria-label="Lowest price"><span>to</span><input id="max" type="number" min="0" step="any" placeholder="Highest" aria-label="Highest price"></div>
       <div class="chips tight" id="quick" aria-label="Quick budgets"></div>
-      <div class="line"><label for="minGaj">Size, gaj</label><input id="minGaj" type="number" min="0" placeholder="any"><span>to</span><input id="maxGaj" aria-label="Largest size in gaj" type="number" min="0" placeholder="any"></div>
+      <h3>Size, gaj</h3>
+      <div class="range"><input id="minGaj" type="number" min="0" placeholder="Smallest" aria-label="Smallest size in gaj"><span>to</span><input id="maxGaj" type="number" min="0" placeholder="Largest" aria-label="Largest size in gaj"></div>
+      <div id="bhk-row"><h3 id="t-bhk">Bedrooms</h3><div class="chips tight" id="bhk" role="group" aria-labelledby="t-bhk"></div></div>
+    </div>
+    <details><summary>Location<em id="s-loc"></em></summary><div class="in">
+      <div class="line"><label for="km">Distance from the city centre</label><select id="km"><option value="0">Any</option><option value="5">Within 5 km</option><option value="10">Within 10 km</option><option value="15">Within 15 km</option><option value="20">Within 20 km</option></select></div>
+      <p class="lg">How well is the place known?</p>
+      <div id="loc"></div>
     </div></details>
-    <details open><summary>What matters to you<em id="s-prefs"></em></summary><div class="in">
-      <p class="fine">Ranks the Best list. It hides nothing from All.</p>
-      <div id="prefs"></div>
-      <div class="line"><label for="km">City means within</label><input type="range" id="km" min="2" max="30"><output id="km-out"></output></div>
-      <div class="line"><label for="size">Picks to show</label><select id="size"><option>10</option><option>20</option><option>40</option></select><button class="link" id="prefs-reset">Reset</button></div>
-    </div></details>
-    <details open><summary>How sure is the location<em id="s-loc"></em></summary><div class="in" id="loc"></div></details>
-    <details open><summary>Where it was listed<em id="s-src"></em></summary><div class="in">
-      <div id="src"></div>
-      <div class="line"><label for="by">Seller</label><select id="by"><option value="">Anyone</option><option value="owner">Owner</option><option value="agent">Agent</option><option value="builder">Builder</option><option value="dealer">YouTube dealer</option></select><label for="days">Posted</label><select id="days"><option value="0">Any time</option><option value="45">45 days</option><option value="15">15 days</option><option value="7">7 days</option></select></div>
-      <p class="fine" id="days-note" hidden>Homes with no date are hidden. Square Yards shows no dates.</p>
-      <button class="ghost" id="add">+ Add a link you found</button>
-      <details class="mini"><summary>Search sites we cannot read</summary><p class="fine">These block automated reading or need a login. Open a search, then add good finds here.</p><div id="outside" class="chips"></div></details>
-    </div></details>
-    <details open><summary>Views and setting<em id="s-setting"></em></summary><div class="in">
+    <details><summary>Views and setting<em id="s-setting"></em></summary><div class="in">
       <div class="chips" id="setting"></div>
       <label class="tick"><input type="checkbox" id="said"><span>Only if the seller says so<small>Otherwise the land alone can suggest it. Buildings and trees may block a view.</small></span></label>
     </div></details>
-    <details><summary>Hide known problems<em id="s-avoid"></em></summary><div class="in"><div id="avoid"></div><p class="fine">Homes we cannot check stay in the list and say so.</p></div></details>
-    <details open><summary>Map layers<em id="s-layers"></em></summary><div class="in">
-      <div class="seg" id="base"></div>
-      <div id="layers"></div>
-      <div class="line"><label for="strength">Layer strength</label><input type="range" id="strength" min="20" max="100" value="65"></div>
+    <details><summary>Hide problems<em id="s-avoid"></em></summary><div class="in"><div id="avoid"></div><p class="fine">Homes we cannot check stay in the list and say so.</p></div></details>
+    <details><summary>Seller and date<em id="s-seller"></em></summary><div class="in">
+      <div class="line"><label for="by">Seller</label><select id="by"><option value="">Anyone</option><option value="owner">Owner</option><option value="agent">Agent</option><option value="builder">Builder</option><option value="dealer">YouTube dealer</option></select></div>
+      <div class="line"><label for="days">Posted</label><select id="days"><option value="0">Any time</option><option value="45">Last 45 days</option><option value="15">Last 15 days</option><option value="7">Last 7 days</option></select></div>
+      <p class="fine" id="days-note" hidden>Homes with no date are hidden. Square Yards shows no dates.</p>
     </div></details>
-    <details><summary>Rates, projects and notices</summary><div class="in">
-      <input id="rate-q" type="search" placeholder="Government circle rate: area or road" aria-label="Search circle rates"><div id="rates"></div>
-      <p class="fine">Dehradun district list, 5 October 2025. <a href="https://registration.uk.gov.in/document-category/dehradun-district/" target="_blank" rel="noopener">Registration department</a></p>
-      <details class="mini"><summary>Upcoming projects</summary><div id="projects"></div></details>
-      <details class="mini"><summary>Government notices</summary><div id="notices"></div></details>
-      <a class="link" href="https://ukrera.uk.gov.in/" target="_blank" rel="noopener">Check a project on UK RERA</a>
-    </div></details>
+    <details><summary>Websites and channels<em id="s-src"></em></summary><div class="in"><div id="src"></div></div></details>
+    <details><summary>Search other sites</summary><div class="in"><p class="fine">These block automated reading or need a login. Open a search, then add good finds here.</p><div id="outside" class="chips"></div><button class="ghost" id="add">Add a property you found</button></div></details>
     <p class="fine foot" id="about"></p>
-    <p class="fine foot"><a href="classic.html">Older society map</a> with ratings and bedroom sizes</p>
+  </div>
+
+  <div class="scroll" data-side="layers" hidden>
+    <div class="main">
+      <p class="fine">Layers only draw on the map. They never hide a property.</p>
+      <div class="seg" id="base"></div>
+      <div class="line"><label for="strength">Layer strength</label><input type="range" id="strength" min="20" max="100" value="65"></div>
+    </div>
+    <div id="layers"></div>
+  </div>
+
+  <div class="scroll" data-side="facts" hidden>
+    <div class="main">
+      <h3>Government circle rate</h3>
+      <input id="rate-q" type="search" placeholder="Area or road" aria-label="Search circle rates"><div id="rates"></div>
+      <p class="fine">Dehradun district list, 5 October 2025. <a href="https://registration.uk.gov.in/document-category/dehradun-district/" target="_blank" rel="noopener">Registration department</a></p>
+      <a href="https://ukrera.uk.gov.in/" target="_blank" rel="noopener">Check a project on UK RERA</a>
+    </div>
+    <details><summary>Upcoming projects</summary><div class="in" id="projects"></div></details>
+    <details><summary>Government notices</summary><div class="in" id="notices"></div></details>
   </div>
 </aside>
 
@@ -67,8 +74,15 @@
 
 <section id="results" aria-label="Matching properties">
   <header>
-    <div class="seg small" id="tabs"></div>
-    <h2><span id="count">…</span> <span id="count-word">properties</span></h2><p class="fine" id="best-note" hidden></p>
+    <div class="seg" id="tabs"></div>
+    <div class="row"><h2><span id="count">…</span> <span id="count-word">properties</span></h2><button class="link" id="reset" hidden>Clear all filters</button></div>
+    <div class="applied" id="applied" aria-label="Filters in use"></div>
+    <div id="best-tools"><details id="rank"><summary><span id="s-prefs"></span><b>Change</b></summary>
+      <p class="fine">This only changes the order. To leave homes out, use the filters on the left.</p>
+      <div id="prefs"></div>
+      <div class="line"><label for="size">Homes to show</label><select id="size"><option>10</option><option>20</option><option>40</option></select><button class="link" id="prefs-reset">Reset</button></div>
+      <p class="fine" id="best-note"></p>
+    </details></div>
     <div class="row" id="tools"><select id="group" aria-label="Group results"><option value="src">Group: where listed</option><option value="loc">Group: location</option><option value="area">Group: area</option><option value="none">No groups</option></select><select id="sort" aria-label="Sort results"></select></div>
     <label class="tick" id="inview-row"><input type="checkbox" id="inview"><span>Only what the map shows now</span></label>
     <div id="spot" hidden></div>

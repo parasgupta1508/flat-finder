@@ -33,11 +33,11 @@ Click any spot for its land report. It is a first check, not legal advice.
 
 ## The finder page
 
-`web/index.html` is the Dehradun Property Finder: filters and map layers on the left, map in the middle, matching homes on the right. The older society map is `classic.html`, and old links with `?open`, `?list`, `?city` or `?view` still go there.
+`web/index.html` is the Dehradun Property Finder: filters and map layers on the left, map in the middle, matching homes on the right. The left panel has three tabs: filters, map layers, and rates and news. Each choice appears once: the left leaves homes out, "Ranked by" on the right only sets their order. The older society map is still built as `classic.html`, but nothing links to it.
 
 - **Sources**: Magicbricks, Square Yards, RealEstateIndia and dealers' YouTube videos. 99acres, Housing.com and Makaan refuse automated reading, and Facebook and Instagram need a login, so a visitor adds those links by hand (kept in their browser only).
 - **Location** is graded from evidence, not from the portal's word: society known, seller's own pin, name only, area only, none. The rules are at the top of `pipeline/build_finder.py`. Known wrong points are listed with their source in `data/dehradun-place-fixes.json`.
-- **Best** ranks homes by the priorities set on the left (`shortlist` in `web/src/finder/logic.js`). Must-haves drop a home that fails or cannot be checked; anything unknown is said, not guessed.
+- **Shortlist** orders the matching homes by the priorities under "Ranked by" (`shortlist` in `web/src/finder/logic.js`). Anything unknown is said, not guessed.
 - **Views** come from the seller's words, or are suggested by the land (marked "?").
 
 ```bash

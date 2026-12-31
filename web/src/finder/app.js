@@ -4,7 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { formatINR } from '../filters.js';
 import { HOME_KINDS, STATUS, casePlaces, casesNear, decodeLand, homeTitle, lookupCell, projectsNear, rateSearch, sizeLabel, warnings } from '../homes.js';
-import { CHECKS, DEFAULTS, GROUPS, LOC, PREFS, PRIORITIES, SETTINGS, SORTS, SOURCES, grouped, ownFind, prepare, ring, search, shortlist, spots } from './logic.js';
+import { CHECKS, DEFAULTS, GROUPS, inUse, LOC, PREFS, PRIORITIES, SETTINGS, SORTS, SOURCES, grouped, ownFind, prepare, ring, search, shortlist, spots } from './logic.js';
 import { ALL, LAYERS, addLayer, dropLayer, point, priceColor, setStrength } from './layers.js';
 
 const $ = (id) => document.getElementById(id), BASE = 'data/';
@@ -16,10 +16,11 @@ const day = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-IN', { day: 'nu
 const toast = (t) => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($('toast').hidden = true), 3200); };
 
 let D, gov, news, rates, map, items = [], byId = new Map(), list = [], ready = false, spot = null, tab = store.get('tab', 'best'), best = { pick: [], fit: 0 }, openId = null, pics = null, popup = null, areaAt = {};
-let c = { ...DEFAULTS, ...store.get('filters2', {}), q: '' };
+let c = { ...DEFAULTS, ...store.get('filters3', {}), q: '' };
 let on = store.get('layers', ['forest', 'protected', 'reserved', 'river']), base = store.get('base', 'map'), strength = store.get('strength', 65), sort = store.get('sort', 'new'), group = store.get('group', 'src');
 const saved = new Set(store.get('saved', [])), hidden = new Set(store.get('hidden', [])), openGroups = new Map();
-let mine = store.get('mine', []), prefs = { ...PREFS, ...store.get('prefs', {}) };
+let mine = store.get('mine', []), prefs = { ...PREFS, ...store.get('prefs', {}) }, side = 'filters';
+for (const k in prefs.weight) prefs.weight[k] = Math.min(2, prefs.weight[k]);
 const per = () => (c.mode === 'buy' ? 1e5 : 1e3);   // prices are typed in lakh, rents in thousands
 
 // ---------- left: filters ----------
@@ -32,7 +33,7 @@ const change = (p) => { c = { ...c, ...p }; spot = null; apply(); };
 
 function drawFilters(n) {
   buttons($('mode'), [['buy', 'Buy'], ['rent', 'Rent']], (v) => c.mode === v, (v) => change({ mode: v, min: null, max: null }));
-  buttons($('kinds'), Object.entries(HOME_KINDS), (v) => c.kinds.includes(v), (v) => change({ kinds: flip(c.kinds, v) }));
+  buttons($('kinds'), Object.entries(HOME_KINDS).map(([k, t]) => [k, `${t}<small>${num(n.kinds[k] || 0)}</small>`]), (v) => c.kinds.includes(v), (v) => change({ kinds: flip(c.kinds, v) }));
   buttons($('bhk'), [1, 2, 3, 4, 5].map((v) => [v, v === 5 ? '5+' : v]), (v) => c.bhk.includes(v), (v) => change({ bhk: flip(c.bhk, v) }));
   $('bhk-row').hidden = c.kinds.length > 0 && !c.kinds.some((k) => ['house', 'flat', 'floor'].includes(k));
   $('unit').textContent = c.mode === 'buy' ? '₹ lakh' : '₹ thousand';
@@ -41,7 +42,7 @@ function drawFilters(n) {
   const same = ([a, b]) => c.min === a && c.max === b;
   buttons($('quick'), steps.map((x) => [x, x[2]]), same, (x) => change(same(x) ? { min: null, max: null } : { min: x[0], max: x[1] }));
   for (const k of ['minGaj', 'maxGaj', 'q']) if (document.activeElement !== $(k)) $(k).value = c[k] ?? '';
-  $('by').value = c.by; $('days').value = c.days; $('days-note').hidden = !c.days; $('said').checked = c.said;
+  $('km').value = c.km; $('by').value = c.by; $('days').value = c.days; $('days-note').hidden = !c.days; $('said').checked = c.said;
 
   $('loc').innerHTML = Object.entries(LOC).map(([k, l]) => tick(`data-loc="${k}"`, c.loc.includes(k), l.name, l.tip, n.loc[k] || 0, l.color)).join('');
   const box = $('src').querySelector('.channels'), at = box?.scrollTop, chOpen = $('src').querySelector('details')?.open;
@@ -58,15 +59,23 @@ function drawFilters(n) {
   $('avoid').innerHTML = Object.entries(CHECKS).map(([k, x]) => tick(`data-avoid="${k}"`, c.avoid.includes(k), x.name, `Source: ${x.src}`)).join('') + tick('data-flag="cases"', c.cases, 'Illegal plotting case within 1.2 km', 'Source: MDDA lists') + tick('data-flag="odd"', c.odd, 'Price looks like a typing mistake', 'Source: our check');
 
   const all = Object.keys(LOC).length;
-  $('s-want').textContent = [c.kinds.length > 2 ? `${c.kinds.length} types` : c.kinds.length ? c.kinds.map((k) => HOME_KINDS[k].split(' ')[0]).join(', ') : 'All types', (c.min || c.max) && `${c.min ? formatINR(c.min) : '0'}–${c.max ? formatINR(c.max) : 'any'}`].filter(Boolean).join(' · ');
-  $('s-loc').textContent = c.loc.length < all ? `${c.loc.length} of ${all}` : '';
-  $('s-src').textContent = c.channelsOff.length || Object.keys(SOURCES).some((k) => !c.src.includes(k)) ? 'Some hidden' : '';
-  $('s-setting').textContent = c.setting.map((k) => SETTINGS[k].name).join(', ');
+  const says = (id, t, off) => { $(id).textContent = t || off; $(id).className = t ? 'set' : ''; };
+  says('s-loc', [c.km && `${c.km} km`, c.loc.length < all && `${c.loc.length} of ${all}`].filter(Boolean).join(', '), 'Any');
+  says('s-seller', [c.by && $('by').selectedOptions[0].text, c.days && `${c.days} days`].filter(Boolean).join(', '), 'Any');
+  says('s-src', (c.channelsOff.length || Object.keys(SOURCES).some((k) => !c.src.includes(k))) && 'Some hidden', 'All');
+  says('s-setting', c.setting.map((k) => SETTINGS[k].name).join(', '), 'Any');
   const av = c.avoid.length + c.cases + c.odd;
-  $('s-avoid').textContent = av ? `${av} on` : '';
-  $('active').textContent = hidden.size ? `${pl(hidden.size, 'property').replace('propertys', 'properties')} hidden by you` : '';
+  says('s-avoid', av && `${av} hidden`, 'None');
+  const used = inUse(c, formatINR);
+  $('applied').replaceChildren(...used.map(({ label, patch }) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('aria-label', `Remove filter: ${label}`); b.onclick = () => change(patch); return b; }));
+  $('applied').hidden = $('reset').hidden = !used.length;
+  drawSide(used.length);
   const term = [c.q || 'Dehradun', c.kinds.length === 1 ? HOME_KINDS[c.kinds[0]] : 'property', 'for sale'].join(' ');
   $('outside').innerHTML = [['99acres', '99acres.com'], ['Housing.com', 'housing.com'], ['OLX', 'olx.in'], ['Facebook', 'facebook.com'], ['Instagram', 'instagram.com']].map(([t, s]) => `<a target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(`site:${s} ${term} ${c.q ? 'Dehradun' : ''}`)}">${t}</a>`).join('');
+}
+function drawSide(used = inUse(c).length) {
+  buttons($('side'), [['filters', `Filters${used ? ` (${used})` : ''}`], ['layers', `Map layers (${on.length})`], ['facts', 'Rates, news']], (v) => side === v, (v) => { side = v; drawSide(); $('side').querySelector('.on').focus({ preventScroll: true }); });
+  document.querySelectorAll('[data-side]').forEach((x) => (x.hidden = x.dataset.side !== side));
 }
 function bindFilters() {
   $('loc').onchange = (e) => change({ loc: flip(c.loc, e.target.dataset.loc) });
@@ -80,7 +89,7 @@ function bindFilters() {
   $('said').onchange = (e) => change({ said: e.target.checked });
   for (const k of ['min', 'max', 'minGaj', 'maxGaj']) $(k).oninput = (e) => change({ [k]: Math.round(+e.target.value * (k.length > 3 ? 1 : per())) || null });
   $('prefs').onchange = (e) => setPrefs({ weight: { ...prefs.weight, [e.target.dataset.w]: +e.target.value } });
-  $('km').oninput = (e) => setPrefs({ km: +e.target.value });
+  $('km').onchange = (e) => change({ km: +e.target.value });
   $('size').onchange = (e) => setPrefs({ size: +e.target.value });
   $('prefs-reset').onclick = () => setPrefs(PREFS);
   let wait;
@@ -110,10 +119,11 @@ function bindFilters() {
 function setPrefs(p) { prefs = { ...prefs, ...p }; store.set('prefs', prefs); tab = 'best'; spot = null; closeDetail(); drawPrefs(); apply(); }
 function drawPrefs() {
   const focus = document.activeElement?.dataset?.w;
-  $('prefs').innerHTML = Object.entries(PRIORITIES).map(([k, p]) => { const w = prefs.weight[k] || 0; return `<label class="pref ${w ? 'set' : ''}"><span>${p.name}</span><select data-w="${k}">${['Not needed', 'Nice to have', 'Important', 'Must have'].map((t, i) => `<option value="${i}" ${i === w ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`; }).join('');
+  $('prefs').innerHTML = Object.entries(PRIORITIES).map(([k, p]) => { const w = prefs.weight[k] || 0; return `<label class="pref ${w ? 'set' : ''}"><span>${p.name}</span><select data-w="${k}">${['Off', 'Some', 'A lot'].map((t, i) => `<option value="${i}" ${i === w ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`; }).join('');
   if (focus) $('prefs').querySelector(`[data-w="${focus}"]`)?.focus({ preventScroll: true });
-  $('km').value = prefs.km; $('km-out').textContent = `${prefs.km} km`; $('size').value = prefs.size;
-  $('s-prefs').textContent = `${Object.values(prefs.weight).filter(Boolean).length} set`;
+  $('size').value = prefs.size;
+  const by = Object.entries(prefs.weight).filter(([k, w]) => w && PRIORITIES[k]).sort((a, b) => b[1] - a[1]).map(([k]) => PRIORITIES[k].name.toLowerCase());
+  $('s-prefs').textContent = by.length ? `Ranked by ${by.slice(0, 3).join(', ')}${by.length > 3 ? ` and ${by.length - 3} more` : ''}` : 'Not ranked by anything';
 }
 const pane = (p) => { document.body.dataset.pane = p; if (p === 'map') map?.resize(); };
 
@@ -121,15 +131,16 @@ const pane = (p) => { document.body.dataset.pane = p; if (p === 'map') map?.resi
 const priceText = (h) => (h.price ? `${h.calc ? '~' : ''}${formatINR(h.price)}${h.deal === 'rent' ? ' a month' : ''}` : h.rate ? `${inr(h.rate)} a gaj` : 'Price not given');
 const locTag = (h) => `<span class="loc ${h.loc === 'building' || h.loc === 'pin' ? '' : 'vague'}" style="--c:${LOC[h.loc].color}">${LOC[h.loc].short}</span>`;
 const srcText = (h) => [SOURCES[h.src].name, ...Object.keys(h.also || {}).map((s) => SOURCES[s].name)].join(' + ');
-const evTags = (h) => h.ev.map((e) => `<span class="ev ${e.said ? '' : 'guess'}" title="${esc(e.said ? 'The seller says so' : `The land suggests it: ${e.why}`)}">${e.name}${e.said ? '' : '?'}</span>`).join('');
+const evTags = (h) => h.ev.filter((e) => e.said || c.setting.includes(e.k)).map((e) => `<span class="ev ${e.said ? '' : 'guess'}" title="${esc(e.said ? 'The seller says so' : `The land suggests it: ${e.why}`)}">${e.name}${e.said ? '' : '?'}</span>`).join('');
 const whyList = (r) => `<ul class="why">${r.good.map((t) => `<li class="y">${esc(t)}</li>`).join('')}${r.bad.map((t) => `<li class="n">${esc(t)}</li>`).join('')}${r.unknown.length ? `<li class="u">Not checked: ${esc(r.unknown.join(', ').toLowerCase())}</li>` : ''}</ul>`;
+const whyLine = (r) => `<p class="brief">${r.good.length ? `<span class="y">${esc(r.good.join(' · '))}</span>` : ''}${r.bad.length ? `<span class="n">${esc(r.bad.join(' · '))}</span>` : ''}</p>`;
 function card(h, r, i) {
   r = r?.good ? r : null;
   const el = document.createElement('div');
   el.className = 'card';
   el.innerHTML = `<button class="open"><div class="top">${r ? `<span class="rank">${i + 1}</span>` : ''}<span class="price">${priceText(h)}</span>${h.price && h.rate ? `<small>${inr(h.rate)}/gaj</small>` : ''}${r ? `<span class="score">${r.score}% fit</span>` : ''}</div>
     <div class="t">${esc(homeTitle(h))}${sizeLabel(h) ? ` · ${esc(sizeLabel(h))}` : ''}</div>
-    <div class="tags">${locTag(h)}${h.society && h.area ? `<span>${esc(h.area.split(', ')[0])}</span>` : ''}<span>${esc(h.src === 'yt' && h.dealer ? `YouTube · ${h.dealer}` : srcText(h))}</span>${h.date ? `<span>${day(h.date)}</span>` : ''}${evTags(h)}${h.ask.length ? `<span class="warn">${pl(h.ask.length, 'thing')} to ask</span>` : ''}</div>${r ? whyList(r) : ''}</button>
+    <div class="tags">${locTag(h)}${h.society && h.area ? `<span>${esc(h.area.split(', ')[0])}</span>` : ''}<span>${esc(h.src === 'yt' && h.dealer ? `YouTube · ${h.dealer}` : srcText(h))}</span>${h.date ? `<span>${day(h.date)}</span>` : ''}${evTags(h)}${h.ask.length ? `<span class="warn">${pl(h.ask.length, 'thing')} to ask</span>` : ''}</div>${r ? whyLine(r) : ''}</button>
     <div class="acts"><button data-a="save" class="${saved.has(h.id) ? 'on' : ''}" title="Save" aria-label="Save" aria-pressed="${saved.has(h.id)}">${saved.has(h.id) ? '♥' : '♡'}</button><button data-a="hide" title="${hidden.has(h.id) ? 'Bring back' : 'Hide this property'}" aria-label="${hidden.has(h.id) ? 'Bring back' : 'Hide this property'}">${hidden.has(h.id) ? '↺' : '✕'}</button></div>`;
   el.querySelector('.open').onclick = () => show(h.id);
   el.onmouseenter = () => mark(h);
@@ -146,15 +157,15 @@ function visible() {
 }
 function drawList() {
   if (!D) return;
-  buttons($('tabs'), [['best', 'Best'], ['all', 'All'], ['zones', 'Areas'], ['saved', `Saved ${saved.size || ''}`]], (v) => tab === v, (v) => { store.set('tab', (tab = v)); spot = null; closeDetail(); drawList(); paint(); });
-  $('best-note').hidden = tab !== 'best';
+  buttons($('tabs'), [['best', 'Shortlist'], ['all', 'All'], ['zones', 'Areas'], ['saved', `Saved ${saved.size || ''}`]], (v) => tab === v, (v) => { store.set('tab', (tab = v)); spot = null; closeDetail(); drawList(); paint(); });
+  $('best-tools').hidden = tab !== 'best';
   $('tools').hidden = $('inview-row').hidden = tab !== 'all';
   $('spot').hidden = !spot || tab !== 'all';
   const el = $('list');
   if (tab === 'best') {
-    $('count').textContent = best.pick.length; $('count-word').textContent = best.pick.length === 1 ? 'best pick' : 'best picks'; $('tab-n').textContent = num(best.pick.length);
-    $('best-note').textContent = `From ${num(best.fit)} that qualify, at most three per area and two per society. Homes with no price or no place are left out.`;
-    return el.replaceChildren(...(best.pick.length ? best.pick.map((r, i) => card(r.h, r, i)) : [note('Nothing meets all of this. Change a “Must have” to “Important”, or widen the budget and size.')]));
+    $('count').textContent = best.pick.length; $('count-word').textContent = `best of ${num(best.fit)}`; $('tab-n').textContent = num(best.pick.length);
+    $('best-note').textContent = 'At most three homes per area and two per society. Homes with no price or no place are left out.';
+    return el.replaceChildren(...(best.pick.length ? best.pick.map((r, i) => card(r.h, r, i)) : [note('Nothing matches these filters. Remove one above, or widen the price or size.')]));
   }
   if (tab === 'zones') { $('count').textContent = D.zones.length; $('count-word').textContent = 'areas'; return zoneList(el); }
   if (tab === 'saved') {
@@ -167,7 +178,7 @@ function drawList() {
   const l = visible();
   if (spot) { $('spot').innerHTML = `<span>${esc(spot.title)}</span><button class="link">Show all</button>`; $('spot').querySelector('button').onclick = () => { spot = null; drawList(); }; }
   $('count').textContent = num(l.length); $('count-word').textContent = l.length === 1 ? 'property' : 'properties'; $('tab-n').textContent = num(l.length);
-  if (!l.length) return el.replaceChildren(note(c.kinds.length ? 'Nothing matches. Widen the price or size, or tick more sources and location types.' : 'Nothing matches these filters.'));
+  if (!l.length) return el.replaceChildren(note('Nothing matches these filters. Remove one above, or widen the price or size.'));
   const gs = grouped(l, group), out = []; let under = '';
   gs.forEach((g, i) => {
     if (g.under && g.under !== under) { const b = document.createElement('div'); b.className = 'big'; b.textContent = under = g.under; out.push(b); }
@@ -188,7 +199,7 @@ const note = (t) => { const p = document.createElement('p'); p.className = 'empt
 
 function apply() {
   if (!D) return;
-  store.set('filters2', { ...c, q: '' });
+  store.set('filters3', { ...c, q: '' });
   const r = search(items, c, hidden);
   list = r.list;
   best = shortlist(list, prefs);
@@ -272,8 +283,9 @@ const layerData = {
 const ctx = () => ({ base: BASE, gov, strength: strength / 100, data: layerData });
 function drawLayers() {
   buttons($('base'), [['map', 'Map'], ['sat', 'Satellite'], ['dark', 'Dark']], (v) => base === v, (v) => { store.set('base', (base = v)); ready = false; map.setStyle(styleOf(v), { diff: false }); drawLayers(); });
-  $('layers').innerHTML = LAYERS.map(([g, ls]) => `<div class="lg">${g}</div>${ls.map((l) => `<label class="tick"><input type="checkbox" data-l="${l.id}" ${on.includes(l.id) ? 'checked' : ''}><i class="sw ${l.line ? 'ln' : l.dot ? 'dt' : ''}" style="background:${l.color}"></i><span>${l.name}<small>${link(l.src[1], l.src[0])}${on.includes(l.id) && l.note ? `. ${l.note}` : ''}</small></span></label>${on.includes(l.id) && l.key ? `<div class="key">${l.key.map(([k, t]) => `<span><i style="background:${k}"></i>${t}</span>`).join('')}</div>` : ''}`).join('')}`).join('');
-  $('s-layers').textContent = on.length ? `${on.length} on` : '';
+  const opened = new Set([...$('layers').querySelectorAll('details[open]')].map((d) => d.dataset.g)), first = !$('layers').childElementCount;
+  $('layers').innerHTML = LAYERS.map(([g, ls]) => { const k = ls.filter((l) => on.includes(l.id)).length; return `<details data-g="${g}" ${(first ? k : opened.has(g)) ? 'open' : ''}><summary>${g}<em class="${k ? 'set' : ''}">${k ? `${k} of ${ls.length} on` : ls.length}</em></summary><div class="in">${ls.map((l) => `<label class="tick"><input type="checkbox" data-l="${l.id}" ${on.includes(l.id) ? 'checked' : ''}><i class="sw ${l.line ? 'ln' : l.dot ? 'dt' : ''}" style="background:${l.color}"></i><span>${l.name}<small>${link(l.src[1], l.src[0])}${on.includes(l.id) && l.note ? `. ${l.note}` : ''}</small></span></label>${on.includes(l.id) && l.key ? `<div class="key">${l.key.map(([k, t]) => `<span><i style="background:${k}"></i>${t}</span>`).join('')}</div>` : ''}`).join('')}</div></details>`; }).join('');
+  drawSide();
 }
 function bindLayers() {
   $('strength').value = strength;
@@ -296,14 +308,14 @@ function setup() {
   const tight = ['<=', ['get', 'r'], 2000];
   map.addLayer({ id: 'spot-fill', type: 'fill', source: 'areas', minzoom: 12.2, filter: tight, paint: { 'fill-color': '#7b6a9c', 'fill-opacity': 0.13 } });
   map.addLayer({ id: 'spot-line', type: 'line', source: 'areas', minzoom: 12.2, filter: tight, paint: { 'line-color': '#6a5891', 'line-width': 1.3, 'line-dasharray': [3, 2] } });
-  map.addLayer({ id: 'sel-area', type: 'fill', source: 'sel', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#e0381c', 'fill-opacity': 0.09 } });
-  map.addLayer({ id: 'sel-line', type: 'line', source: 'sel', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'line-color': '#e0381c', 'line-width': 2, 'line-dasharray': [3, 2] } });
+  map.addLayer({ id: 'sel-area', type: 'fill', source: 'sel', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#b8430f', 'fill-opacity': 0.09 } });
+  map.addLayer({ id: 'sel-line', type: 'line', source: 'sel', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'line-color': '#b8430f', 'line-width': 2, 'line-dasharray': [3, 2] } });
   map.addLayer({ id: 'spot-dot', type: 'circle', source: 'area-n', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, ['interpolate', ['linear'], ['get', 'n'], 1, 5, 200, 15], 13, ['interpolate', ['linear'], ['get', 'n'], 1, 10, 200, 22]], 'circle-color': '#ece7f6', 'circle-opacity': 0.88, 'circle-stroke-color': '#7b6a9c', 'circle-stroke-width': 1.2 } });
   map.addLayer({ id: 'spot-n', type: 'symbol', source: 'area-n', layout: { 'text-field': ['step', ['zoom'], ['to-string', ['get', 'n']], 12, ['concat', ['get', 'name'], '\n', ['to-string', ['get', 'n']]]], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'symbol-sort-key': ['-', 0, ['get', 'n']], 'text-padding': 3 }, paint: { 'text-color': '#4d3d73', 'text-halo-color': '#fff', 'text-halo-width': 1.8 } });
-  map.addLayer({ id: 'sel', type: 'circle', source: 'sel', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 15, 'circle-color': 'transparent', 'circle-stroke-color': '#e0381c', 'circle-stroke-width': 3 } });
+  map.addLayer({ id: 'sel', type: 'circle', source: 'sel', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 15, 'circle-color': 'transparent', 'circle-stroke-color': '#b8430f', 'circle-stroke-width': 3 } });
   map.addLayer({ id: 'dots', type: 'circle', source: 'dots', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 4, 14, 8], 'circle-color': ['get', 'color'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
   map.addLayer({ id: 'dot-name', type: 'symbol', source: 'dots', minzoom: 13, layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top' }, paint: { 'text-color': '#17211c', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
-  map.addLayer({ id: 'pick', type: 'circle', source: 'picks', paint: { 'circle-radius': 12, 'circle-color': '#c4351c', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
+  map.addLayer({ id: 'pick', type: 'circle', source: 'picks', paint: { 'circle-radius': 12, 'circle-color': '#b8430f', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
   map.addLayer({ id: 'pick-n', type: 'symbol', source: 'picks', layout: { 'text-field': ['get', 'n'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } });
   ready = true;
   ALL.filter((l) => on.includes(l.id)).sort((a, b) => (b.pic || 0) - (a.pic || 0)).forEach(putLayer);

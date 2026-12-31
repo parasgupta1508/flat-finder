@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULTS, evidence, fails, grouped, ownFind, prepare, ring, search, shortlist, spots } from './logic.js';
+import { DEFAULTS, evidence, fails, grouped, inUse, ownFind, prepare, ring, search, shortlist, spots } from './logic.js';
 
 const D = { places: { a: { elev: 950, steep: 2, low: 40, green: 0, river: 200, trees: 900, slope: 2, hills: 9, over: 10 } }, plot_rates: {}, circle: {} };
 const home = (o) => prepare({ id: 'x', src: 'mb', kind: 'plot', deal: 'buy', loc: 'area', lat: 30.3, lng: 78, price: 2e6, plot: 900, area: 'Thano', date: '2026-12-20', ...o }, D);
@@ -69,17 +69,14 @@ describe('your own finds', () => {
 });
 
 describe('shortlist', () => {
-  const run = (hs, weight, o = {}) => shortlist(hs, { weight, km: 10, size: 20, ...o }, now).pick;
+  const run = (hs, weight, o = {}) => shortlist(hs, { weight, size: 20, ...o }, now).pick;
   it('puts a known place above an area-only one, with the reason', () => {
     const p = run([home({ id: 'a' }), home({ id: 'b', loc: 'building', society: 'X' })], { known: 2 });
     expect(p.map((x) => x.h.id)).toEqual(['b', 'a']);
     expect(p[0].good).toEqual(['Society on the map']);
     expect(p[1].bad).toEqual(['Only the area is known']);
   });
-  it('drops homes that miss a must-have, or where nobody can tell', () => {
-    expect(run([home({ g: 'a' }), home({ by: 'owner' })], { safe: 3 })).toEqual([]);
-    expect(run([home({ by: 'owner' }), home({ by: 'agent' }), home()], { owner: 3 })).toHaveLength(1);
-  });
+  it('orders but never drops a home for a priority', () => expect(run([home({ by: 'agent' }), home(), home({ id: 'o', by: 'owner', area: 'B' })], { owner: 2 }).map((x) => x.score)).toEqual([100, 30, 0]));
   it('says what it could not check instead of guessing', () => expect(run([home()], { safe: 2 })[0].unknown).toEqual(['Safe, simple land']));
   it('never picks homes with no place, no price or an odd price', () => expect(run([home({ loc: 'none' }), home({ price: null }), home({ odd: 1 })], { known: 1 })).toEqual([]));
   it('distrusts a rate far under the usual one', () => {
@@ -96,8 +93,28 @@ describe('shortlist', () => {
     const at = (n, wide) => prepare({ id: 'x', kind: 'plot', deal: 'buy', area: 'Thano', rate: 20000 }, { ...D, plot_rates: { Thano: [n, 25000] }, wide }).usual;
     expect([at(7), at(8), at(8, ['Thano'])]).toEqual([null, 25000, null]);
   });
-  it('uses the distance you set', () => {
-    expect(run([home({ km: 15 })], { city: 3 })).toEqual([]);
-    expect(run([home({ km: 15 })], { city: 3 }, { km: 15 })).toHaveLength(1);
+});
+
+describe('one place for each choice', () => {
+  it('shows every home type but commercial until a type is picked', () => {
+    expect(miss(home({ kind: 'farm' }))).toEqual([]);
+    expect(miss(home({ kind: 'commercial' }))).toEqual(['kinds']);
+    expect(miss(home({ kind: 'commercial' }), { kinds: ['commercial'] })).toEqual([]);
+  });
+  it('leaves plots out when bedrooms are picked, unless plots are picked too', () => {
+    expect(miss(home(), { bhk: [3] })).toEqual(['bhk']);
+    expect(miss(home(), { bhk: [3], kinds: ['plot', 'flat'] })).toEqual([]);
+  });
+  it('filters by distance and drops homes with none', () => {
+    expect(miss(home({ km: 9 }), { km: 10 })).toEqual([]);
+    expect(miss(home({ km: 12 }), { km: 10 })).toEqual(['km']);
+    expect(miss(home(), { km: 10 })).toEqual(['km']);
+  });
+  it('lists each filter in use, and removing them all gives the defaults back', () => {
+    expect(inUse(DEFAULTS)).toEqual([]);
+    const c = { ...DEFAULTS, q: 'thano', kinds: ['plot'], min: 3e6, minGaj: 100, maxGaj: 200, bhk: [5, 3], km: 10, loc: ['pin'], setting: ['river'], avoid: ['low'], cases: true, odd: true, by: 'owner', days: 7, src: ['mb'], channelsOff: ['A'] };
+    const used = inUse(c);
+    expect(used.map((x) => x.label)).toEqual(['“thano”', 'Plot', 'From 3000000', '100 to 200 gaj', '3, 5+ BHK', 'Within 10 km', 'Seller’s pin', 'River', 'No low ground by a river', 'No illegal plotting nearby', 'No odd prices', 'Seller: owner', 'Last 7 days', 'Some websites or channels off']);
+    expect(used.reduce((a, x) => ({ ...a, ...x.patch }), c)).toEqual(DEFAULTS);
   });
 });

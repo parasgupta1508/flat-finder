@@ -1,5 +1,5 @@
 // What matches, how sure we are where it is, and how results are grouped. No page access here.
-import { gajOf, questions, casesNear } from '../homes.js';
+import { HOME_KINDS, gajOf, questions, casesNear } from '../homes.js';
 
 export const LOC = {
   building: { name: 'Building or society known', short: 'Society known', tip: 'Its own map point', color: '#0b7a4b' },
@@ -28,7 +28,7 @@ export const CHECKS = {
   steep: { name: 'Steep ground', src: 'Copernicus', bad: (g) => g.steep > 30 },
   plan: { name: 'Mostly not residential in the plan', src: 'MDDA', bad: (g) => g.home != null && g.home < 50 },
 };
-export const DEFAULTS = { mode: 'buy', kinds: ['house', 'plot', 'flat', 'floor', 'farm'], bhk: [], min: null, max: null, minGaj: null, maxGaj: null, loc: ['building', 'pin', 'named', 'area', 'none'], src: Object.keys(SOURCES), channelsOff: [], by: '', days: 0, setting: [], said: false, avoid: [], cases: false, odd: false, q: '' };
+export const DEFAULTS = { mode: 'buy', kinds: [], bhk: [], min: null, max: null, minGaj: null, maxGaj: null, km: 0, loc: ['building', 'pin', 'named', 'area', 'none'], src: Object.keys(SOURCES), channelsOff: [], by: '', days: 0, setting: [], said: false, avoid: [], cases: false, odd: false, q: '' };
 
 /** Evidence for a view or setting: what the seller wrote, and what the ground suggests. */
 export function evidence(h) {
@@ -59,10 +59,11 @@ export function prepare(h, D, cases = []) {
 
 const TESTS = {
   mode: (h, c) => h.deal === c.mode,
-  kinds: (h, c) => !c.kinds.length || c.kinds.includes(h.kind),
-  bhk: (h, c) => !c.bhk.length || !['house', 'flat', 'floor'].includes(h.kind) || c.bhk.some((n) => (n === 5 ? h.bhk >= 5 : h.bhk === n)),
+  kinds: (h, c) => (c.kinds.length ? c.kinds.includes(h.kind) : h.kind !== 'commercial'),
+  bhk: (h, c) => !c.bhk.length || (!['house', 'flat', 'floor'].includes(h.kind) && c.kinds.includes(h.kind)) || c.bhk.some((n) => (n === 5 ? h.bhk >= 5 : h.bhk === n)),
   price: (h, c) => (!c.min && !c.max) || (!!h.price && (!c.min || h.price >= c.min) && (!c.max || h.price <= c.max)),
   size: (h, c) => { if (!c.minGaj && !c.maxGaj) return true; const g = gajOf(h); return !!g && (!c.minGaj || g >= c.minGaj) && (!c.maxGaj || g <= c.maxGaj); },
+  km: (h, c) => !c.km || (h.km != null && h.km <= c.km),
   loc: (h, c) => c.loc.includes(h.loc),
   src: (h, c) => [h.src, ...Object.keys(h.also || {})].some((s) => c.src.includes(s)),
   channel: (h, c) => h.src !== 'yt' || !c.channelsOff.includes(h.dealer),
@@ -77,13 +78,35 @@ const TESTS = {
 /** Names of the filters a home fails. Empty means it matches. */
 export const fails = (h, c, now = Date.now()) => Object.keys(TESTS).filter((k) => !TESTS[k](h, c, now));
 
+/** The filters in use, in plain words, each with the change that removes it. */
+export function inUse(c, money = String) {
+  const out = [], put = (label, patch) => out.push({ label, patch }), D = DEFAULTS;
+  const span = (a, b, f, unit = '') => (a && b ? `${f(a)} to ${f(b)}` : a ? `From ${f(a)}` : `Up to ${f(b)}`) + unit;
+  if (c.q) put(`“${c.q}”`, { q: '' });
+  for (const k of c.kinds) put(HOME_KINDS[k], { kinds: c.kinds.filter((x) => x !== k) });
+  if (c.min || c.max) put(span(c.min, c.max, money), { min: null, max: null });
+  if (c.minGaj || c.maxGaj) put(span(c.minGaj, c.maxGaj, String, ' gaj'), { minGaj: null, maxGaj: null });
+  if (c.bhk.length) put(`${[...c.bhk].sort().map((b) => (b === 5 ? '5+' : b)).join(', ')} BHK`, { bhk: [] });
+  if (c.km) put(`Within ${c.km} km`, { km: 0 });
+  if (c.loc.length < D.loc.length) put(c.loc.length === 1 ? LOC[c.loc[0]].short : `${c.loc.length} of ${D.loc.length} location types`, { loc: D.loc });
+  for (const k of c.setting) put(`${SETTINGS[k].name}${c.said ? ', seller says so' : ''}`, { setting: c.setting.filter((x) => x !== k) });
+  for (const k of c.avoid) put(`No ${CHECKS[k].name.toLowerCase()}`, { avoid: c.avoid.filter((x) => x !== k) });
+  if (c.cases) put('No illegal plotting nearby', { cases: false });
+  if (c.odd) put('No odd prices', { odd: false });
+  if (c.by) put(`Seller: ${c.by}`, { by: '' });
+  if (c.days) put(`Last ${c.days} days`, { days: 0 });
+  if (D.src.some((s) => !c.src.includes(s)) || c.channelsOff.length) put('Some websites or channels off', { src: D.src, channelsOff: [] });
+  return out;
+}
+
 /** Matching homes, plus for each choice how many homes it would show if ticked. */
 export function search(items, c, hidden = new Set(), now = Date.now()) {
-  const list = [], n = { loc: {}, src: {}, setting: {}, avoid: {}, channel: {} }, add = (o, k) => (o[k] = (o[k] || 0) + 1);
+  const list = [], n = { kinds: {}, loc: {}, src: {}, setting: {}, avoid: {}, channel: {} }, add = (o, k) => (o[k] = (o[k] || 0) + 1);
   for (const h of items) {
     if (hidden.has(h.id)) continue;
     const f = fails(h, c, now), only = (k) => !f.length || (f.length === 1 && f[0] === k);
     if (!f.length) list.push(h);
+    if (f.every((k) => k === 'kinds')) add(n.kinds, h.kind);
     if (only('loc')) add(n.loc, h.loc);
     if (only('src')) for (const s of [h.src, ...Object.keys(h.also || {})]) add(n.src, s);
     if (only('setting')) for (const e of h.ev) if (e.said || !c.said) add(n.setting, e.k);
@@ -151,13 +174,13 @@ export const PRIORITIES = {
   price: { name: 'Fair price', test: (h) => { if (!h.rate || !h.usual || h.kind !== 'plot') return null; const r = h.rate / h.usual, pc = Math.round(Math.abs(1 - r) * 100); return r < 0.5 ? [0, `${pc}% under the usual rate, too low to trust`] : [r <= 0.9 ? 1 : r <= 1.05 ? 0.7 : r <= 1.25 ? 0.3 : 0, pc <= 5 ? 'About the usual rate here' : `${pc}% ${r < 1 ? 'under' : 'over'} the usual rate here`]; } },
   hills: { name: 'Hill view', test: view('hills') },
   river: { name: 'River nearby', test: view('river') },
-  city: { name: 'Close to the city', test: (h, p) => (h.km == null ? null : [h.km <= p.km ? 1 : 0.45 * (1 - ramp(h.km, p.km, p.km * 2)), `${h.km} km from the centre`]) },
+  city: { name: 'Close to the city', test: (h) => (h.km == null ? null : [1 - ramp(h.km, 4, 20), `${h.km} km from the centre`]) },
   away: { name: 'Away from the city', test: (h) => (h.km == null ? null : [ramp(h.km, 7, 16), `${h.km} km from the centre`]) },
   cool: { name: 'Higher and cooler', test: (h) => (h.around ? [ramp(h.around.elev, 650, 1000), `${h.around.elev.toLocaleString('en-IN')} m high`] : null) },
   owner: { name: 'Direct from owner', test: (h) => (h.by ? [h.by === 'owner' ? 1 : 0, h.by === 'owner' ? 'Owner is selling' : `Seller is ${h.by === 'agent' || h.by === 'you' ? `${h.by === 'agent' ? 'an agent' : 'not recorded'}` : `a ${h.by}`}`] : null) },
-  fresh: { name: 'Posted recently', test: (h, p, now) => { if (!h.date) return null; const d = Math.max(0, Math.round((now - new Date(h.date)) / 864e5)); return [1 - ramp(d, 15, 60), d < 2 ? 'Posted in the last two days' : `Posted ${d} days ago`]; } },
+  fresh: { name: 'Posted recently', test: (h, now) => { if (!h.date) return null; const d = Math.max(0, Math.round((now - new Date(h.date)) / 864e5)); return [1 - ramp(d, 15, 60), d < 2 ? 'Posted in the last two days' : `Posted ${d} days ago`]; } },
 };
-export const PREFS = { weight: { safe: 2, known: 2, price: 1, fresh: 1 }, km: 10, size: 20 };   // 1 = nice to have, 2 = important, 3 = must have
+export const PREFS = { weight: { safe: 2, known: 2, price: 1, fresh: 1 }, size: 20 };   // 1 = some, 2 = a lot
 const UNKNOWN = 0.3;   // not knowing is worse than an average answer, better than a bad one
 
 /** The best homes for these priorities, best first, each with its reasons. No more than three from one area, two from one society. */
@@ -165,14 +188,13 @@ export function shortlist(list, prefs, now = Date.now()) {
   const asked = Object.entries(prefs.weight).filter(([k, w]) => w > 0 && PRIORITIES[k]), out = [];
   for (const h of list) {
     if (h.loc === 'none' || h.odd || (!h.price && !h.rate)) continue;
-    let sum = 0, of = 0, ok = true; const good = [], bad = [], unknown = [];
+    let sum = 0, of = 0; const good = [], bad = [], unknown = [];
     for (const [k, w] of asked) {
-      const r = PRIORITIES[k].test(h, prefs, now), v = r ? r[0] : UNKNOWN;
-      if (w === 3 && !(r && v >= 0.5)) { ok = false; break; }
+      const r = PRIORITIES[k].test(h, now), v = r ? r[0] : UNKNOWN;
       sum += v * w; of += w;
       if (!r) unknown.push(PRIORITIES[k].name); else (v >= 0.5 ? good : bad).push(r[1]);
     }
-    if (ok) out.push({ h, score: Math.round((100 * sum) / (of || 1)), good, bad, unknown });
+    out.push({ h, score: Math.round((100 * sum) / (of || 1)), good, bad, unknown });
   }
   out.sort((a, b) => b.score - a.score || a.h.ask.length - b.h.ask.length || (b.h.date || '').localeCompare(a.h.date || ''));
   const per = new Map(), pick = [];
