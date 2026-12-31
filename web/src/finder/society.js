@@ -48,8 +48,23 @@ export function dealersNear(items, lat, lng, km = 2.5) {
 export function cleanContacts(d) {
   if (d?.kind !== 'dpf-contacts') return null;
   const ok = (p) => /^[6-9]\d{9}$/.test(p), str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+  const list = (v, n) => (Array.isArray(v) ? v : []).filter((x) => typeof x === 'string').slice(0, n);
   return { made: str(d.made, 10), phones: Object.fromEntries(Object.entries(d.phones || {}).map(([k, v]) => [k, (Array.isArray(v) ? v : []).filter(ok)]).filter(([, v]) => v.length)), video: Object.fromEntries(Object.entries(d.video || {}).filter(([, v]) => ok(v))),
+    news: (Array.isArray(d.news) ? d.news : []).filter((n) => typeof n === 'string'),
+    firms: (Array.isArray(d.firms) ? d.firms : []).filter((f) => f && typeof f.name === 'string').map((f) => ({ name: str(f.name, 90), kinds: list(f.kinds, 3), phones: (Array.isArray(f.phones) ? f.phones : []).filter(ok), ids: list(f.ids, 4000), pids: list(f.pids, 4000), proj: list(f.proj, 40), also: list(f.also, 6), yt: str(f.yt, 90), ch: str(f.ch, 200), web: str(f.web, 200), page: str(f.page, 300), reg: str(f.reg, 40), year: +f.year || null, addr: str(f.addr, 200), place: str(f.place, 60), ...(Number.isFinite(f.lat) && Number.isFinite(f.lng) ? { lat: f.lat, lng: f.lng } : {}) })),
     offices: (Array.isArray(d.offices) ? d.offices : []).filter((o) => o && typeof o.name === 'string').map((o) => ({ name: str(o.name, 80), kind: o.kind === 'yt' ? 'yt' : 'rera', firm: !!o.firm, address: str(o.address, 200), reg: str(o.reg, 40), year: +o.year || null, near: str(o.near, 60), phone: ok(o.phone) ? o.phone : null, ...(Number.isFinite(o.lat) && Number.isFinite(o.lng) ? { lat: o.lat, lng: o.lng } : {}) })) };
+}
+
+// Everyone who sells, each with the properties we hold. Without the contacts file only the YouTube dealers are known.
+export function firmRows(book, dealers, items) {
+  const byId = new Map(items.map((h) => [h.id, h])), own = new Map();
+  for (const h of items) if (h.dealer && h.src === 'yt') own.set(h.dealer, [...(own.get(h.dealer) || []), h]);
+  const base = book?.firms?.length ? book.firms : dealers.map((d) => ({ name: d.name, kinds: ['dealer'], phones: book?.phones[d.name] || [], ids: [], proj: [], also: [], yt: d.name, ch: d.url }));
+  return base.map((f, i) => {
+    const hs = [...new Set([...(own.get(f.yt) || []), ...[...f.ids, ...(f.pids || [])].map((x) => byId.get(x)).filter(Boolean)])], pins = hs.filter((h) => h.lat && !h.wide).map((h) => [h.lat, h.lng]), area = {};
+    for (const h of hs) { const a = (h.area || '').split(', ')[0]; if (a) area[a] = (area[a] || 0) + 1; }
+    return { ...f, i, hs, n: hs.length, areas: Object.entries(area).sort((a, b) => b[1] - a[1]), date: hs.reduce((m, h) => (h.date > m ? h.date : m), ''), pts: pins.length ? pins : f.lat ? [[f.lat, f.lng]] : [], text: `${f.name} ${f.also.join(' ')} ${f.proj.join(' ')} ${f.place || ''} ${f.addr || ''} ${Object.keys(area).join(' ')}`.toLowerCase() };
+  });
 }
 
 // Rows for the dealers panel. at = [lat, lng] or null; a row's distance is to its closest pinned property, or to its office, in whole km because most pins are area centres.

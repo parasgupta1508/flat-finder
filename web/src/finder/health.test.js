@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUYERS, health } from './health.js';
-import { buildSocieties, cleanContacts, dealersNear, socKey, NO_FACETS, passes, sortDealers } from './society.js';
+import { buildSocieties, cleanContacts, dealersNear, socKey, NO_FACETS, passes, firmRows, sortDealers } from './society.js';
 
 const life = { near: { market: [500, 'M'], bank: [500], clinic: [400], hospital: [900, 'H'], school: [500], university: [1200] }, student: 0, food: 20, jam: [5000, 'J'], rail: 5000 };
 const good = { here: 'home', low: 0, green: 0, steep: 0, hills: 10, river: 900, near: { road: 200, power: 3000, waste: 9000, industry: 5000 }, life, km: 4, cases: 0 };
@@ -57,4 +57,11 @@ describe('sortDealers', () => {
   const names = (by, at) => sortDealers(rows, by, at).map((d) => d.name).join('');
   it('sorts by properties, date and name', () => { expect(names('n')).toBe('ABC'); expect(names('new')).toBe('CBA'); expect(names('az')).toBe('ABC'); });
   it('uses the closest property, and puts unknown places last', () => { expect(names('me', [30.3, 78])).toBe('CBA'); expect(sortDealers(rows, 'me', [30.3, 78])[0].km).toBeCloseTo(1.1, 1); });
+});
+
+describe('firmRows', () => {
+  const items = [{ id: 'y1', src: 'yt', dealer: 'A', area: 'Thano, Doiwala', lat: 30.2, lng: 78.2, date: '2026-12-01' }, { id: 'm1', src: 'mb', area: 'Raipur', lat: 30.3, lng: 78.1, date: '2026-12-02' }];
+  const book = cleanContacts({ kind: 'dpf-contacts', phones: { A: ['9000000001'] }, firms: [{ name: 'A Homes', kinds: ['dealer', 'builder'], yt: 'A', phones: ['9000000001', '123'], ids: ['m1', 'gone'], proj: ['Green Court'] }, { name: 'B', kinds: ['agent'], phones: [], ids: [] }] });
+  it('gives each firm its videos and its website listings, and drops bad numbers', () => { const [a, b] = firmRows(book, [], items); expect([a.n, a.date, a.phones, a.areas.length]).toEqual([2, '2026-12-02', ['9000000001'], 2]); expect(a.text).toContain('green court'); expect(b.n).toBe(0); });
+  it('falls back to the YouTube dealers without a contacts file', () => expect(firmRows(null, [{ name: 'A', url: 'u' }], items).map((f) => [f.name, f.n, f.phones.length])).toEqual([['A', 1, 0]]));
 });

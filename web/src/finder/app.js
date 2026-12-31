@@ -7,7 +7,7 @@ import { HOME_KINDS, STATUS, casePlaces, casesNear, decodeLand, homeTitle, looku
 import { CHECKS, DEFAULTS, GROUPS, inUse, LOC, PREFS, PRIORITIES, SETTINGS, SORTS, SOURCES, grouped, ownFind, prepare, ring, search, shortlist, spots, cleanFind, APPROVAL, approvalOf, cameBy, FROM, suggest } from './logic.js';
 import { NEAR, lifeAt, quality } from './life.js';
 import { BUYERS, health, gradeColor } from './health.js';
-import { ENTRY, HOW, FACETS, NO_FACETS, TYPE, buildSocieties, cleanContacts, dealersNear, passes, picked, sortDealers } from './society.js';
+import { ENTRY, HOW, FACETS, NO_FACETS, TYPE, buildSocieties, cleanContacts, firmRows, passes, picked, sortDealers } from './society.js';
 import { PURPOSES, USES, addRents, far, inside, kmApart, landIn, paintUses, shapes, squares, targets, useAt, NO, YES } from './plan.js';
 import { ALL, LAYERS, addLayer, dropLayer, point, priceColor, setStrength } from './layers.js';
 
@@ -131,7 +131,7 @@ function drawHomes() { $('homes-on').textContent = homesOn ? 'Hide properties' :
 const KIND = { area: 'Area', society: 'Society', road: 'Upcoming', dealer: 'Dealer' }, KINDS4 = [['', 'All'], ['area', 'Areas'], ['society', 'Societies'], ['dealer', 'Dealers'], ['road', 'Upcoming']];
 function buildIndex() {
   const m = {}; for (const h of items) { const k = h.area?.split(', ')[0]; if (k) m[k] = (m[k] || 0) + 1; }
-  index = [...Object.entries(m).map(([t, n]) => ({ t, k: 'area', n })), ...socs.filter((s) => !/^layout in/i.test(s.name)).flatMap((s) => [s, ...(s.also || []).map((name) => ({ ...s, name }))]).map((s) => ({ t: s.name, k: 'society', n: s.ids.length, id: s.id, tag: s.mdda || s.rera })), ...(news?.projects || []).filter((p) => p.status !== 'dropped').map((p) => ({ t: p.name, k: 'road', n: 0, id: p.id })), ...dealers.map((d) => ({ t: d.name, k: 'dealer', n: d.n || 0 }))];
+  index = [...Object.entries(m).map(([t, n]) => ({ t, k: 'area', n })), ...socs.filter((s) => !/^layout in/i.test(s.name)).flatMap((s) => [s, ...(s.also || []).map((name) => ({ ...s, name }))]).map((s) => ({ t: s.name, k: 'society', n: s.ids.length, id: s.id, tag: s.mdda || s.rera })), ...(news?.projects || []).filter((p) => p.status !== 'dropped').map((p) => ({ t: p.name, k: 'road', n: 0, id: p.id })), ...allFirms().map((d) => ({ t: d.name, k: 'dealer', n: d.n }))];
 }
 let hits = [], hitAt = -1;
 function drawHits() {
@@ -172,7 +172,7 @@ function bindBar() {
     e.preventDefault(); hitAt = Math.max(-1, Math.min(hits.length - 1, hitAt + (e.key === 'ArrowDown' ? 1 : -1))); $('hits').querySelectorAll('button').forEach((b, i) => b.classList.toggle('at', i === hitAt));
   };
   $('hits').onpointerdown = (e) => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); if (b.dataset.k != null) { findKind = b.dataset.k; return drawHits(); } takeHit(+b.dataset.i); };
-  $('soc-q').oninput = () => setSf({ q: $('soc-q').value.trim() }); $('soc-chip').onclick = clearSf; $('deal-q').oninput = () => { dealAll = false; drawDealers(); };
+  $('soc-q').oninput = () => setSf({ q: $('soc-q').value.trim() }); $('soc-chip').onclick = clearSf; $('detail').addEventListener('click', (e) => { const b = e.target.closest('[data-firm],[data-firmp]'); if (!b || b.onclick) return; const f = allFirms()[b.dataset.firm ?? b.dataset.firmp]; if (b.dataset.firmp) showIds(f.hs, f.name); else openDealer(f.name); }); $('deal-q').oninput = () => { dealAll = false; drawDealers(); };
 }
 // ---------- societies ----------
 const RERA = 'https://uttarakhandrera.uk.gov.in/viewRegisteredProjects', MDDAL = 'https://mddaonline.in/index.php/approved-layouts/', MDDAM = 'https://mddaonline.in/index.php/approved-maps/', props = (n) => pl(n, 'property').replace('propertys', 'properties');
@@ -261,22 +261,39 @@ const callBtns = (p) => (p ? `<a href="tel:+91${esc(p)}">Call ${esc(p.slice(0, 5
 const FROM_WHERE = { mb: 'Magicbricks is a property website. Owners and agents post there, and it shows the number after you sign in.', sy: 'Square Yards is a broker’s own website. You reach their agent, not the owner.', rei: 'RealEstateIndia is a property website. Send an enquiry there to get the number.', yt: 'A dealer’s video on YouTube.', fb: 'A Facebook post you added.', ig: 'An Instagram post you added.', my: 'You added this one yourself.' };
 const needBook = () => (book ? '' : '<p class="fine">Phone numbers are not on the public page. Load your contacts file once and they stay in this browser.</p><button class="ghost" data-book>Load my contacts file</button>');
 function contactBox(h) {
+  const f = !h.phone && sellerOf(h); if (f) return `<h3>Contact</h3><div class="near-firms">${firmRow(f, f.n)}</div><p class="fine">${FROM_WHERE[h.src]}</p>`;
   const v = book?.video[h.id], main = book?.phones[h.dealer] || [], who = { owner: 'The owner', builder: 'The builder', agent: 'An agent', dealer: 'A dealer' }[h.by] || 'The seller';
   return `<h3>Contact</h3><p>${h.dealer ? `<b>${esc(h.dealer)}</b>` : `${who} posted this`}. ${FROM_WHERE[h.src]}</p><div class="call">${h.phone ? `<a href="tel:${esc(h.phone.replace(/[^\d+]/g, ''))}">Call ${esc(h.phone)}</a>${wa(h.phone) ? `<a href="https://wa.me/${wa(h.phone)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}` : callBtns(v || main[0])}</div>${v && !main.includes(v) ? '<p class="fine">This number was seen in this video only, so it may be the owner’s.</p>' : ''}${h.src === 'yt' && !h.phone && !v && !main[0] ? (book ? '<p class="fine">No number in the video text. Watch the video or write a comment there.</p>' : needBook()) : ''}`;
 }
 /** Who sells around a point: dealers with adverts there, then agents registered there. */
+const firmsNear = (lat, lng, km) => allFirms().map((f) => ({ f, hs: f.hs.filter((h) => h.lat && !h.wide && kmApart(h.lat, h.lng, lat, lng) <= km) })).filter((x) => x.hs.length).sort((a, b) => !!b.f.phones.length - !!a.f.phones.length || b.hs.length - a.hs.length).slice(0, 8);
 function dealersBox(lat, lng, km = 2.5) {
-  const l = dealersNear(items, lat, lng, km).slice(0, 5), o = (book?.offices || []).filter((x) => x.lat && x.kind === 'rera' && x.phone && kmApart(x.lat, x.lng, lat, lng) <= km).slice(0, 4);
-  return `<h3>Dealers within ${km} km</h3>${l.length || o.length ? `${l.map((d) => dealerRow(d.name, propBtn(d.name, d.n), book?.phones[d.name]?.[0], link(dealers.find((x) => x.name === d.name)?.url || '', 'Channel'))).join('')}${o.map((x) => dealerRow(x.name, `<small>RERA${x.year ? ` ${x.year}` : ''}</small>`, x.phone, officeLink(x))).join('')}${needBook()}` : '<p class="fine">No dealer in our list has a property this close.</p>'}`;
+  const l = firmsNear(lat, lng, km);
+  return `<h3>Dealers and builders within ${km} km</h3>${l.length ? `<div class="near-firms">${l.map(({ f, hs }) => firmRow(f, hs.length)).join('')}</div>${needBook()}` : '<p class="fine">Nobody in our list has a property this close.</p>'}`;
 }
-function dealerActs(el, lat, lng, km = 2.5) { el.querySelectorAll('[data-dealer]').forEach((b) => (b.onclick = () => { const d = dealersNear(items, lat, lng, km).find((x) => x.name === b.dataset.dealer); showIds(d.ids.map((i) => byId.get(i)), `${d.name} around here`); })); }
+function dealerActs(el, lat, lng, km = 2.5) {
+  el.querySelectorAll('[data-firmp]').forEach((b) => (b.onclick = () => { const x = firmsNear(lat, lng, km).find((y) => y.f.i === +b.dataset.firmp); showIds(x.hs, `${x.f.name} around here`); }));
+  el.querySelectorAll('.near-firms [data-firm]').forEach((b) => (b.onclick = () => openDealer(allFirms()[b.dataset.firm].name)));
+}
 const WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.6-1.2A9 9 0 1 0 12 3z"/><path d="M9 8.2c-.7.6-.8 1.7.2 3.2s2.6 2.8 4 3.3c1 .3 1.9-.1 2.2-1l-1.9-1.2-1 .8c-1-.5-1.8-1.300-2.2-2.2l.8-.9z"/></svg>';
 const TEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h3l1.5 4.5L8.500 9a12 12 0 0 0 6.5 6.5l1.5-2L21 15v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/></svg>';
-// One compact row, the same everywhere: name, a short right side, then number, WhatsApp and one more link.
-const dealerRow = (name, right, p, more, note = '') => `<div class="dl"><div><b title="${esc(name)}">${esc(name)}</b>${right}</div><div>${p ? `<a class="tel" href="tel:+91${esc(p)}" aria-label="Call ${esc(name)}">${TEL}${esc(p.slice(0, 5))} ${esc(p.slice(5))}</a><a class="wa" href="https://wa.me/91${esc(p)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(name)}">${WA}<span>WhatsApp</span></a>` : '<small>No number</small>'}${more}${note ? `<small class="km">${note}</small>` : ''}</div></div>`;
-const propBtn = (name, n) => `<button data-dealer="${esc(name)}">${n} ${n === 1 ? 'property' : 'properties'}</button>`;
-const officeLink = (d) => link(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${d.name} property dealer ${d.address}`)}`, 'Office');
-let dealSort = 'n', dealArea = '', dealMe = null;   // where you are is kept in memory only
+const ICON = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, PLAY = ICON('<path d="M4 6h16v12H4z"/><path d="M10 9.5v5l4-2.5z"/>'), GLOBE = ICON('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>');
+const KINDNAME = { dealer: 'Dealer', agent: 'Agent', builder: 'Builder' };
+const ext = (u, svg, t) => (/^https?:/.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${svg}${t}</a>` : '');
+// Two tight lines, the same everywhere: name and properties, then number, WhatsApp and channel or website. The name opens the rest.
+const firmRow = (f, n, note = '', open = false) => { const p = f.phones[0]; return `<div class="dl"><div><button class="nm" data-firm="${f.i}" aria-expanded="${open}" title="${esc(f.name)}">${esc(f.name)}</button>${n ? `<button class="pr" data-firmp="${f.i}">${n} ${n === 1 ? 'property' : 'properties'}</button>` : `<small>${KINDNAME[f.kinds[0]] || ''}</small>`}</div><div>${p ? `<a class="tel" href="tel:+91${esc(p)}" aria-label="Call ${esc(f.name)}">${TEL}${esc(p.slice(0, 5))} ${esc(p.slice(5))}</a><a class="wa" href="https://wa.me/91${esc(p)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(f.name)}">${WA}<span>WhatsApp</span></a>` : ''}${f.ch ? ext(f.ch, PLAY, 'Channel') : f.web ? ext(f.web, GLOBE, 'Website') : f.page ? ext(f.page, GLOBE, 'Contact') : !p ? (f.hs[0]?.url ? ext(f.hs[0].url, GLOBE, 'Via a listing') : '<small>No contact published</small>') : ''}${note ? `<small class="km">${note}</small>` : ''}</div>${open ? firmMore(f) : ''}</div>`; };
+function firmMore(f) {
+  const rows = [['Type', f.kinds.map((k) => KINDNAME[k]).filter(Boolean).join(', ')], ['Works in', f.areas.slice(0, 6).map(([a, k]) => `${a} (${k})`).join(', ') || f.place], ['Projects', f.proj.join(', ')], ['Also', f.also.join(', ')], ['Office', f.addr], ['RERA', f.reg && `${f.reg}${f.year && f.year < new Date().getFullYear() - 4 ? '. A registration lasts five years: ask if it was renewed' : ''}`], ['Other number', f.phones[1]], ['Latest', f.date && day(f.date)]].filter(([, v]) => v);
+  return `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div>${f.ch && f.web ? ext(f.web, GLOBE, 'Website') : ''}${(f.ch || f.web) && f.page ? ext(f.page, GLOBE, 'RealEstateIndia page') : ''}${f.addr ? ext(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${f.name} ${f.addr}`)}`, '', 'Find office') : ''}</div>`;
+}
+let dealSort = 'n', dealArea = '', dealMe = null, dealOpen = null, firms = [], firmKey = null;   // where you are is kept in memory only
+function allFirms() { const k = [book, dealers, items, items.length].map((x) => x); if (!firmKey || k.some((x, i) => x !== firmKey[i])) { firmKey = k; firms = firmRows(book, dealers.filter((d) => !book?.news.includes(d.name)), items); } return firms; }
+/** The agent or builder who listed a property on a website, when the site names them. */
+const sellerOf = (h) => (h.src === 'yt' ? null : allFirms().filter((f) => f.ids.includes(h.id)).sort((a, b) => a.kinds.includes('builder') - b.kinds.includes('builder'))[0]);
+function wireFirms(el, redraw) {
+  el.querySelectorAll('[data-firmp]').forEach((b) => (b.onclick = () => { const f = allFirms()[b.dataset.firmp]; showIds(f.hs, f.name); }));
+  el.querySelectorAll('[data-firm]').forEach((b) => (b.onclick = () => { dealOpen = dealOpen === +b.dataset.firm ? null : +b.dataset.firm; redraw(); }));
+}
 const dealAt = () => (dealSort === 'me' ? dealMe : dealSort === 'area' && areaAt[dealArea] ? [areaAt[dealArea].lat, areaAt[dealArea].lng] : null);
 function pickDealSort(v) {
   dealAll = false;
@@ -288,32 +305,26 @@ function pickDealSort(v) {
     (e) => no(e.code === 1 ? 'Location is blocked. Allow it for this site, or choose “Near an area”.' : 'Could not find you. Choose “Near an area”.'), { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
 }
 function drawDealers() {
-  const q = $('deal-q').value.trim().toLowerCase(), sell = dealKind === 'sell', R = (book?.offices || []).filter((x) => x.kind === 'rera'), own = new Map();
-  for (const h of items) if (h.dealer) own.set(h.dealer, [...(own.get(h.dealer) || []), h]);
-  buttons($('deal-kind'), [['sell', `With properties <small>${dealers.length}</small>`], ['rera', `RERA agents <small>${R.length || '–'}</small>`]], (v) => dealKind === v, (v) => { dealKind = v; dealAll = false; drawDealers(); });
-  $('deal-load').innerHTML = needBook(); $('deal-sw').hidden = !book;
-  const by = !sell && dealSort === 'n' ? 'new' : dealSort;
-  $('deal-sort').innerHTML = [...(sell ? [['n', 'Most properties']] : []), ['me', 'Near me'], ['area', 'Near an area'], ['new', sell ? 'Latest property' : 'Newest registered'], ['az', 'Name, A to Z']].map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
-  $('deal-sort').value = by; $('deal-sort').onchange = (e) => pickDealSort(e.target.value);
-  $('deal-area').hidden = by !== 'area';
-  if (by === 'area') {
+  const q = $('deal-q').value.trim().toLowerCase(), F = allFirms(), has = F.filter((f) => f.n), base = dealKind === 'sell' ? has : F;
+  buttons($('deal-kind'), [['sell', `With properties <small>${num(has.length)}</small>`], ['all', `All <small>${num(F.length)}</small>`]], (v) => dealKind === v, (v) => { dealKind = v; dealAll = false; drawDealers(); });
+  $('deal-load').innerHTML = needBook();
+  $('deal-sort').innerHTML = [['n', 'Most properties'], ['me', 'Near me'], ['area', 'Near an area'], ['new', 'Latest property'], ['az', 'Name, A to Z']].map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+  $('deal-sort').value = dealSort; $('deal-sort').onchange = (e) => pickDealSort(e.target.value);
+  $('deal-area').hidden = dealSort !== 'area';
+  if (dealSort === 'area') {
     const names = Object.entries(areaAt).filter(([, a]) => a.lat && !a.wide).map(([k]) => k).sort((a, b) => a.localeCompare(b));
     $('deal-area').innerHTML = '<option value="">Choose an area</option>' + names.map((a) => `<option>${esc(a)}</option>`).join('');
     $('deal-area').value = dealArea; $('deal-area').onchange = (e) => { dealArea = e.target.value; dealAll = false; drawDealers(); };
   }
-  const rows = sell
-    ? dealers.filter((d) => !q || `${d.name} ${d.areas.map(([a]) => a).join(' ')}`.toLowerCase().includes(q)).map((d) => { const hs = own.get(d.name) || []; return { ...d, n: hs.length, here: q ? d.areas.find(([a]) => a.toLowerCase().includes(q))?.[1] || 0 : 0, pts: hs.filter((h) => h.lat && !h.wide).map((h) => [h.lat, h.lng]) }; })
-    : R.filter((x) => !q || `${x.name} ${x.address} ${x.near}`.toLowerCase().includes(q)).map((x) => ({ ...x, n: 0, here: 0, date: x.year, pts: x.lat ? [[x.lat, x.lng]] : [] }));
-  const at = dealAt(), l = sortDealers(rows, by, at), n = dealAll ? l.length : 30, away = (d) => (!at || d.km == null ? '' : d.km < 1 ? '&lt;1 km' : `${Math.round(d.km)} km`);
-  $('deal-note').textContent = !sell ? 'A registration lasts five years. Ask older agents if they renewed it.' : at ? 'Distance is to the dealer’s closest property. When equal, the one with more properties within 3 km comes first.' : '';
-  $('deal-list').className = at ? 'pad-list near' : 'pad-list';
-  $('deal-list').innerHTML = l.slice(0, n).map((d) => (sell
-    ? dealerRow(d.name, d.n ? propBtn(d.name, d.n) : '', book?.phones[d.name]?.[0], link(d.url, 'Channel'), away(d))
-    : dealerRow(d.name, d.year ? `<small>RERA ${d.year}</small>` : '', d.phone, officeLink(d), away(d)))).join('') + (l.length > n ? `<p class="pad"><button class="ghost" id="deal-more">Show all ${l.length}</button></p>` : '') + (l.length ? '' : `<p class="fine foot">${!sell && !book ? 'This list needs your contacts file.' : 'Nobody matches.'}</p>`);
+  const at = dealAt(), rows = base.filter((f) => !q || f.text.includes(q)).map((f) => ({ ...f, here: q ? f.areas.filter(([a]) => a.toLowerCase().includes(q)).reduce((s, [, k]) => s + k, 0) : 0 }));
+  const l = sortDealers(rows, dealSort, at), n = dealAll ? l.length : 60, away = (d) => (!at || d.km == null ? '' : d.km < 1 ? '&lt;1 km' : `${Math.round(d.km)} km`);
+  $('deal-sort').title = at ? 'Distance is to the closest property, or to the office when there is none' : '';
+  $('deal-list').className = at ? 'pad-list near-km' : 'pad-list';
+  $('deal-list').innerHTML = l.slice(0, n).map((f) => firmRow(f, f.n, away(f), dealOpen === f.i)).join('') + (l.length > n ? `<p class="pad"><button class="ghost" id="deal-more">Show all ${num(l.length)}</button></p>` : '') + (l.length ? '' : '<p class="fine foot">Nobody matches.</p>');
   if ($('deal-more')) $('deal-more').onclick = () => { dealAll = true; drawDealers(); };
-  $('deal-list').querySelectorAll('[data-dealer]').forEach((b) => (b.onclick = () => showIds(own.get(b.dataset.dealer), b.dataset.dealer)));
+  wireFirms($('deal-list'), drawDealers);
 }
-function openDealer(name) { dealKind = 'sell'; $('deal-q').value = name; openLeft('dealers'); if (!phone()) showIds(items.filter((h) => h.dealer === name), name); }
+function openDealer(name) { const f = allFirms().find((x) => x.name === name); dealKind = f?.n ? 'sell' : 'all'; dealOpen = f?.i ?? null; $('deal-q').value = name; openLeft('dealers'); if (!phone() && f?.n) showIds(f.hs, name); }
 function setBook(b) { book = b; if (ready && on.includes('agents')) { dropLayer(map, ALL.find((l) => l.id === 'agents')); putLayer(ALL.find((l) => l.id === 'agents')); } if (left === 'dealers') drawDealers(); if (openId) show(openId, false); else if (area && !$('detail').hidden) showArea(area, null); }
 
 // ---------- 3D ----------
