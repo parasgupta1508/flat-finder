@@ -2,40 +2,27 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dehradun Property Finder</title>
 <meta name="description" content="Plots, houses and flats around Dehradun from property sites and YouTube dealers on one map, with how sure the location is and what the land is like.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 26 12 9l6 9 4-6 8 14z' fill='%23b8430f'/></svg>">
-  <script type="module" crossorigin src="./assets/index-DLvTYFN7.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/homes-CH1QwvPW.js">
+  <script type="module" crossorigin src="./assets/index-CcXVA7nP.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/homes-DZsKlPE5.js">
   <link rel="stylesheet" crossorigin href="./assets/homes-DknwiH50.css">
-  <link rel="stylesheet" crossorigin href="./assets/index-FvvSMVuP.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-BCkXEHls.css">
 </head>
-<body data-pane="map">
-<nav class="tabs" aria-label="Panels"><button data-p="filters">Filters</button><button data-p="map">Map</button><button data-p="results">Properties <b id="tab-n"></b></button></nav>
+<body>
+<nav id="rail" aria-label="Menu"><button data-open="filters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Filters</span></button><button data-open="soc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10l8-6 8 6v10zM9 20v-6h6v6"/></svg><span>Societies</span></button><button data-open="dealers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z"/></svg><span>Dealers</span></button><button data-open="land"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg><span>Land plan</span></button><button data-open="infra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21l2-18M16 21L14 3M12 5v2M12 11v2M12 17v2"/></svg><span>Upcoming</span></button><button data-open="around"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"/></svg><span>Layers</span></button><button data-open="facts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span>Rates</span></button><button data-add class="plus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add</span></button></nav>
 
-<aside id="filters" aria-label="Filters and map layers">
-  <header>
-    <h1>Dehradun Property Finder</h1>
-    <div class="seg" id="side"></div>
-  </header>
+<aside id="left" aria-label="Options">
+  <header><h1 id="left-title">Filters</h1><button class="x" id="left-close" aria-label="Close this panel">✕</button></header>
 
   <div class="scroll" data-side="filters">
     <div class="main">
-      <div class="f"><label for="purpose">Purpose</label><select id="purpose"></select></div>
+      <div class="f"><label for="purpose">I want to</label><select id="purpose"></select></div>
       <p class="fine" id="purpose-tip"></p>
-      <input id="q" type="search" placeholder="Search area, society or dealer" autocomplete="off" aria-label="Search area, society or dealer">
-      <div class="f"><span>Deal</span><div class="seg" id="mode"></div></div>
-      <div class="f"><span id="t-type">Type</span><div class="chips three" id="kinds" role="group" aria-labelledby="t-type"></div></div>
-      <div class="f"><span id="unit">₹ lakh</span><div class="range"><input id="min" type="number" min="0" step="any" placeholder="Lowest" aria-label="Lowest price"><span>to</span><input id="max" type="number" min="0" step="any" placeholder="Highest" aria-label="Highest price"></div></div>
-      <div class="f"><span>Size, gaj</span><div class="range"><input id="minGaj" type="number" min="0" placeholder="Smallest" aria-label="Smallest size in gaj"><span>to</span><input id="maxGaj" type="number" min="0" placeholder="Largest" aria-label="Largest size in gaj"></div></div>
-      <div class="f" id="bhk-row"><span id="t-bhk">Bedrooms</span><div class="chips tight" id="bhk" role="group" aria-labelledby="t-bhk"></div></div>
     </div>
-    <details open><summary>Master plan<em id="s-plan"></em></summary><div class="in">
-      <p class="fine">Pick a land use. The map paints that land, and the list keeps homes standing mostly on it.</p>
-      <div id="plan"></div>
-      <p class="fine">2041 draft first, else the 2031 valley plan. Edges can be 60 to 140 m off.</p>
-    </div></details>
+    <div class="nest">
     <details><summary>What must be nearby<em id="s-near"></em></summary><div class="in">
       <div class="chips" id="near"></div>
       <div class="line"><label for="nearKm">Each within</label><select id="nearKm"><option value="1">1 km</option><option value="2">2 km</option><option value="3">3 km</option><option value="5">5 km</option><option value="8">8 km</option></select></div>
@@ -58,41 +45,103 @@
       <div class="line"><label for="days">Posted</label><select id="days"><option value="0">Any time</option><option value="45">Last 45 days</option><option value="15">Last 15 days</option><option value="7">Last 7 days</option></select></div>
       <p class="fine" id="days-note" hidden>Homes with no date are hidden. Square Yards shows no dates.</p>
     </div></details>
-    <details><summary>Websites and channels<em id="s-src"></em></summary><div class="in"><div id="src"></div></div></details>
-    <details><summary>Search other sites</summary><div class="in"><p class="fine">These block automated reading or need a login. Open a search, then add good finds here.</p><div id="outside" class="chips"></div><button class="ghost" id="add">Add a property you found</button></div></details>
+    <details><summary>Search other sites</summary><div class="in"><p class="fine">These block automated reading or need a login. Open a search, then add good finds here.</p><div id="outside" class="chips"></div></div></details>
+    </div>
     <p class="fine foot" id="about"></p>
   </div>
 
-  <div class="scroll" data-side="layers" hidden>
+  <div class="scroll" data-side="land" hidden>
     <div class="main">
-      <p class="fine">Layers only draw on the map. They never hide a property.</p>
-      <div class="seg" id="base"></div>
-      <div class="line"><label for="strength">Layer strength</label><input type="range" id="strength" min="20" max="100" value="65"><button class="link" id="layers-off">Turn all off</button></div>
+      <label class="switch"><input type="checkbox" id="land-on"><span>Paint the plan on the map</span></label>
+      <h3>I want land for</h3><div class="chips" data-want></div>
+      <p class="fine" data-want-tip></p>
     </div>
+    <h3 class="pad">Or look at one use</h3>
+    <div id="plan"></div>
+    <p class="fine foot">Tap any spot on the map to read what is allowed there.</p>
+    <p class="fine foot">From the 2041 draft where it exists, else the 2031 valley plan. Edges can be 60 to 140 m off, so ask MDDA for the land-use certificate of the exact plot. No plan we can read covers Thano and the hills.</p>
+  </div>
+
+  <div class="scroll" data-side="infra" hidden>
+    <div class="main">
+      <label class="switch"><input type="checkbox" data-l="projects"><span>Show on the map</span></label>
+      <div class="chips" id="infra-kind"></div>
+    </div>
+    <div id="infra"></div>
+    <p class="fine foot">Routes are from the state public works plan 2026–31 where it has them. Proposed roads can move, wait for years or be dropped.</p>
+  </div>
+
+  <div class="scroll" data-side="around" hidden>
+    <div class="main"><p class="fine">Each layer names its source. Press a source to open it.</p><div class="line"><label for="strength">Layer strength</label><input type="range" id="strength" min="20" max="100" value="65"></div><button class="link" id="layers-off">Turn all layers off</button></div>
     <div id="layers"></div>
+  </div>
+
+  <div class="scroll" data-side="soc" hidden>
+    <div class="main">
+      <input id="soc-q" type="search" placeholder="Society, colony or area" aria-label="Search societies" autocomplete="off">
+      <div id="soc-kind"></div>
+      <label class="switch"><input type="checkbox" data-l="soc"><span>Show their areas on the map</span></label>
+    </div>
+    <div id="soc-list"></div>
+    <p class="fine foot">Official lists: <a href="https://uttarakhandrera.uk.gov.in/viewRegisteredProjects" target="_blank" rel="noopener">RERA registered projects</a> and <a href="https://mddaonline.in/index.php/approved-layouts/" target="_blank" rel="noopener">MDDA approved layouts</a>, read on <span id="ap-made"></span>. Others come from Magicbricks and OpenStreetMap. A colony that is missing is not proven illegal: ask for its approval number.</p>
+  </div>
+
+  <div class="scroll" data-side="dealers" hidden>
+    <div class="main">
+      <input id="deal-q" type="search" placeholder="Area or dealer name" aria-label="Search dealers" autocomplete="off">
+      <div class="chips" id="deal-kind"></div>
+      <label class="switch" id="deal-sw"><input type="checkbox" data-l="agents"><span>Show offices on the map</span></label>
+      <div id="deal-load"></div>
+    </div>
+    <div id="deal-list"></div>
+    <p class="fine foot">Dealers with adverts: public YouTube channels. The number is one they give in two or more videos. Registered agents: <a href="https://uttarakhandrera.uk.gov.in/viewRegisteredAgents" target="_blank" rel="noopener">RERA list of agents</a>. Being listed here is not a recommendation.</p>
   </div>
 
   <div class="scroll" data-side="facts" hidden>
     <div class="main">
-      <h3>Government circle rate</h3>
-      <input id="rate-q" type="search" placeholder="Area or road" aria-label="Search circle rates"><div id="rates"></div>
-      <p class="fine">Dehradun district list, 5 October 2025. <a href="https://registration.uk.gov.in/document-category/dehradun-district/" target="_blank" rel="noopener">Registration department</a></p>
-      <a href="https://ukrera.uk.gov.in/" target="_blank" rel="noopener">Check a project on UK RERA</a>
+      <input id="rate-q" type="search" placeholder="Area or road" aria-label="Search rates">
+      <label class="switch"><input type="checkbox" data-l="prices"><span>Show asking rates on the map</span></label>
+      <div id="rates"></div>
+      <p class="fine">Asking: the middle rate of the plots we found. Government: the lowest rate a sale can be registered at, <a href="https://registration.uk.gov.in/document-category/dehradun-district/" target="_blank" rel="noopener">Dehradun list, 5 October 2025</a>. <a href="https://ukrera.uk.gov.in/" target="_blank" rel="noopener">Check a project on UK RERA</a></p>
     </div>
-    <details><summary>Upcoming projects</summary><div class="in" id="projects"></div></details>
-    <details><summary>Government notices</summary><div class="in" id="notices"></div></details>
+    <h3 class="pad">Government notices</h3><div class="in" id="notices"></div>
   </div>
 </aside>
 
-<main id="map" aria-label="Map"></main>
-<div id="quick" class="quick" role="group" aria-label="Quick map layers"></div>
-<div id="legend" class="legend"></div>
+<main id="stage"><div id="map" aria-label="Map"></div>
+  <div id="bar">
+    <div id="find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5"/></svg><input id="q" role="combobox" aria-expanded="false" aria-controls="hits" type="search" placeholder="Search area, colony, road or dealer" autocomplete="off" aria-label="Search area, colony, road or dealer"><div id="hits" role="listbox" hidden></div></div>
+    <div id="quick"><button class="qb" data-pop="type" aria-expanded="false"><span id="qb-type">Type</span></button><button class="qb" data-pop="price" aria-expanded="false"><span id="qb-price">Price, size</span></button><button class="qb" data-pop="appr" aria-expanded="false"><span id="qb-appr">Approved</span></button><button class="qb" data-pop="src" aria-expanded="false"><span id="qb-src">From</span></button><button class="qb" data-pop="land" aria-expanded="false"><span id="qb-land">Land use</span></button><button class="qb plain" data-open="filters"><span id="qb-more">More filters</span></button></div>
+    <div id="view"><div class="seg" id="base" aria-label="Map type"></div><button id="homes-on"></button><button id="three" aria-pressed="false">3D</button></div>
+    <div id="active" hidden><b id="act-n"></b><div class="applied" id="applied" aria-label="Filters in use"></div><button id="soc-chip" type="button" title="Show all societies again" hidden></button><button class="link" id="reset">Clear all</button></div>
+  </div>
+  <div id="pops">
+    <div class="pop" data-body="type" hidden>
+      <div class="f"><span>Deal</span><div class="seg" id="mode"></div></div>
+      <div class="f"><span id="t-type">Type</span><div class="chips three" id="kinds" role="group" aria-labelledby="t-type"></div></div>
+      <div class="f" id="bhk-row"><span id="t-bhk">Bedrooms</span><div class="chips tight" id="bhk" role="group" aria-labelledby="t-bhk"></div></div>
+    <div class="done"><button class="link" data-clear="type">Clear</button><button class="solid" data-done></button></div></div>
+    <div class="pop" data-body="price" hidden>
+      <div class="f"><span id="unit">₹ lakh</span><div class="range"><input id="min" type="number" inputmode="decimal" min="0" step="any" placeholder="Lowest" aria-label="Lowest price"><span>to</span><input id="max" type="number" inputmode="decimal" min="0" step="any" placeholder="Highest" aria-label="Highest price"></div></div>
+      <div class="f"><span>Size, gaj</span><div class="range"><input id="minGaj" type="number" inputmode="numeric" min="0" placeholder="Smallest" aria-label="Smallest size in gaj"><span>to</span><input id="maxGaj" type="number" inputmode="numeric" min="0" placeholder="Largest" aria-label="Largest size in gaj"></div></div>
+    <div class="done"><button class="link" data-clear="price">Clear</button><button class="solid" data-done></button></div></div>
+    <div class="pop" data-body="appr" hidden><div id="appr"></div><p class="fine">A colony is approved, a property is not. So each line says how many colonies are on the list, and how many properties for sale name one of them. The green areas on the map are the colonies.</p><button class="link" data-open="soc">See the list of societies</button><div class="done"><button class="link" data-clear="appr">Clear</button><button class="solid" data-done></button></div></div>
+    <div class="pop" data-body="src" hidden><div class="chips" id="from"></div><p class="lg">Or choose exactly</p><div id="src"></div><div class="done"><button class="link" data-clear="src">Clear</button><button class="solid" data-done></button></div></div>
+    <div class="pop" data-body="land" hidden><p class="lg">I want land for</p><div class="chips" data-want></div><p class="fine" data-want-tip></p><button class="link" data-open="land">See every use in the plan</button><div class="done"><button class="link" data-clear="land">Clear</button><button class="solid" data-done></button></div></div>
+  </div>
+  <button id="fold-left" class="fold" aria-label="Show or hide the options"></button>
+  <button id="fold-right" class="fold" aria-label="Show or hide the property list"></button>
+  <div id="legend" class="legend"></div>
+  <button id="fab" data-add><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add property here</button>
+  <button id="open-list"><b id="tab-n"></b> properties</button>
+</main>
 
 <section id="results" aria-label="Matching properties">
   <header>
     <div class="seg" id="tabs"></div>
-    <div class="row"><h2><span id="count">…</span> <span id="count-word">properties</span></h2><button class="link" id="reset" hidden>Clear all filters</button></div>
-    <div class="applied" id="applied" aria-label="Filters in use"></div>
+    <div class="row"><h2><span id="count">…</span> <span id="count-word">properties</span></h2></div>
+    
+    <div class="row buyer"><label for="buyer">Score for</label><select id="buyer"></select><small id="buyer-why"></small></div>
     <div class="row" id="tools"><select id="sort" aria-label="Sort results"></select><select id="group" aria-label="Group results"><option value="none">No groups</option><option value="src">Group: where listed</option><option value="loc">Group: location</option><option value="area">Group: area</option></select></div>
     <details id="rank"><summary><span id="s-prefs"></span><b>Change</b></summary>
       <p class="fine">This only changes the order. To leave homes out, use the filters on the left.</p>
@@ -109,14 +158,20 @@
 </section>
 
 <dialog id="own"><form method="dialog">
-  <h2>Add a property you found</h2><p class="fine">From Facebook, Instagram, WhatsApp, 99acres or anywhere. Saved only in this browser.</p>
-  <label>Link<input name="url" type="url" required placeholder="https://…"></label>
-  <div class="two"><label>Type<select name="kind"><option value="plot">Plot</option><option value="house">House or villa</option><option value="flat">Flat</option><option value="floor">Builder floor</option><option value="farm">Farm land</option></select></label><label>Area<input name="area" list="area-list" placeholder="Thano"></label></div>
-  <div class="two"><label>Price, lakh<input name="lakh" type="number" min="0" step="any"></label><label>Size, gaj<input name="gaj" type="number" min="0" step="any"></label></div>
-  <label>Map pin, if the seller sent one<input name="at" placeholder="30.2385, 78.2089 or a full Google Maps link"></label>
-  <label>Note<input name="note" maxlength="140"></label>
+  <h2 id="own-title">Add a property</h2>
+  <div class="here"><b id="own-place">No location yet</b><small id="own-acc"></small>
+    <div class="row"><button type="button" class="ghost" id="own-me">Use my location</button><button type="button" class="ghost" id="own-centre">Use the middle of the map</button></div>
+    <details class="mini"><summary>Or paste a map pin</summary><input name="at" placeholder="30.2385, 78.2089 or a full Google Maps link" aria-label="Map pin"></details></div>
+  <div class="two"><label>Type<select name="kind"><option value="plot">Plot</option><option value="house">House or villa</option><option value="flat">Flat</option><option value="floor">Builder floor</option><option value="farm">Farm land</option><option value="commercial">Shop or office</option></select></label><label>Area<input name="area" list="area-list" placeholder="Thano" autocomplete="off"></label></div>
+  <div class="two"><label>Size<span class="join"><input name="size" type="number" inputmode="decimal" min="0" step="any"><select name="unit" aria-label="Unit"><option value="gaj">gaj</option><option value="sqft">sq ft</option><option value="sqm">sq m</option></select></span></label><label>Rate, ₹ per gaj<input name="rate" type="number" inputmode="numeric" min="0" step="any"></label></div>
+  <label>Full price, ₹ lakh<input name="lakh" type="number" inputmode="decimal" min="0" step="any" placeholder="Left empty, we use rate × size"></label>
+  <div class="two"><label>Contact is the<select name="who"><option value="agent">Dealer</option><option value="owner">Owner</option><option value="builder">Builder</option></select></label><label>Name<input name="name" maxlength="60" autocomplete="off"></label></div>
+  <label>Phone<input name="phone" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="98765 43210"></label>
+  <label>Note<input name="note" maxlength="200" placeholder="Road width, facing, what the owner said"></label>
+  <label>Link, if you have one<input name="url" type="text" inputmode="url" placeholder="Facebook, YouTube, 99acres…"></label>
   <p class="bad" id="own-error" role="alert"></p>
-  <div class="row"><button value="cancel" formnovalidate class="ghost">Cancel</button><button value="ok" class="solid">Add property</button></div>
+  <div class="row"><button value="cancel" formnovalidate class="ghost">Cancel</button><button value="ok" class="solid">Save</button></div>
+  <p class="fine">Saved only in this browser, with the phone number. Nobody else sees it.</p>
 </form><datalist id="area-list"></datalist></dialog>
 <dialog id="pin"><form method="dialog">
   <h2>Set the exact place</h2><p class="fine" id="pin-name"></p>
@@ -125,6 +180,7 @@
   <p class="bad" id="pin-error" role="alert"></p>
   <div class="row"><button value="cancel" formnovalidate class="ghost">Cancel</button><button value="clear" formnovalidate class="link">Remove my point</button><button value="ok" class="solid">Set the place</button></div>
 </form></dialog>
+<input type="file" id="load-file" accept=".json,application/json" hidden>
 <div id="toast" role="status" hidden></div>
 </body>
 </html>
