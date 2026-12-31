@@ -26,7 +26,7 @@ class Near:
         self.cell, self.shape, self.to = float(f["cell"]), f["z"].shape, land.to
         new = json.load(open(GOV / "upcoming.geojson", encoding="utf-8"))["features"]
         extra = json.load(open(GOV / "extra.geojson", encoding="utf-8"))["features"]
-        lines = lambda st: [x["geometry"]["coordinates"] for x in new if x["properties"]["status"] in st and x["properties"]["id"] != "rail"]
+        lines = lambda st: [x["geometry"]["coordinates"] for x in new if x["properties"]["status"] in st and not x["properties"]["minor"]]
         of = lambda k: [([x["geometry"]["coordinates"]] if x["geometry"]["type"] == "Point" else x["geometry"]["coordinates"][0] if x["geometry"]["type"] == "Polygon" else x["geometry"]["coordinates"]) for x in extra if x["properties"]["kind"] == k]
         road = [[(p["lon"], p["lat"]) for p in e["geometry"]] for e in U.osm("main_roads")]
         self.d = {k: self.far(v) for k, v in {"road": road, "building": lines({"building"}), "planned": lines({"waiting", "disputed", "planned"}), "power": of("power"), "hospital": of("hospital"),

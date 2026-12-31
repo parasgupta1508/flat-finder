@@ -19,7 +19,7 @@ The **Houses and plots** view covers about 30 km around Dehradun, including the 
 
 | What | Where it comes from | Limits |
 |---|---|---|
-| Houses, plots, flats | Magicbricks listings; property dealers' YouTube videos of the last 45 days (title and description only) | Pins show the area's centre, because the exact spot is not public. Names and phone numbers are left out. |
+| Houses, plots, flats | Magicbricks listings; property dealers' YouTube videos of the last 45 days, or 120 days for the popular channels (title and description only) | Pins show the area's centre, because the exact spot is not public. Names and phone numbers are left out. |
 | Master plan 2041 | [MDDA draft, July 2026](https://mddaonline.in/index.php/2026/07/10/master-plan-2041-draft/) | A draft, open to objections. Placed by matching rivers and roads: middle error 61 m, a quarter of points more than 143 m. |
 | Doon Valley plan 2031 | [MDDA, approved 13 December 2016](https://mddaonline.in/index.php/master-plan/) | Middle error about 30 m on roads and 83 m on rivers. The Thano sheet can be 200 m off and is never used to judge a property. |
 | Circle rates | [Registration department, 5 October 2025](https://registration.uk.gov.in/document-category/dehradun-district/) | Converted from an old Hindi font and from per sq m to per gaj. |
@@ -33,7 +33,19 @@ Click any spot for its land report. It is a first check, not legal advice.
 
 ## The finder page
 
-`web/index.html` is the Dehradun Property Finder: filters and map layers on the left, map in the middle, matching homes on the right. The left panel has three tabs: filters, map layers, and rates and news. Each choice appears once: the left leaves homes out, "Ranked by" on the right only sets their order. The older society map is still built as `classic.html`, but nothing links to it.
+`web/index.html` is the Dehradun Property Finder. The map fills the screen. Search, quick filters, the map type and *Hide properties* sit on the map; a slim menu opens one panel at a time (More filters, Societies, Dealers, Land plan, Upcoming, Layers, Rates). The panel and the property list both fold away. On a phone they open as sheets from the bottom.
+
+- **Societies** is one list of societies and approved colonies. Approval joins two official lists, RERA registered projects and MDDA approved layouts (`pipeline/approved.py`), matched to adverts by project name or RERA number. A seller's own claim is kept apart and marked as not checked. Private people's names in the MDDA list are left out.
+- **Colony names behind MDDA numbers**: the approved-layouts list mostly names the owner's firm. `pipeline/mdda_plans.py` reads MDDA's yearly lists of approved building plans, whose plot addresses give the colony's own name ("ATS Glenvale, layout L-0014/15-16"). The names read by hand are in `data/dehradun-mdda-names.json`. Applicants' names are not kept.
+- **Society filters** (`FACETS` in `web/src/finder/society.js`): ticks in one group widen, ticks in different groups narrow. The list and the map always show the same societies.
+- **Outlines** (`pipeline/societies.py`): from OpenStreetMap where drawn; else worked out from the lanes behind one entrance; else a dashed circle of the stated acres. An outline is dropped when it differs from the stated size by more than 1.6 times, is shared by two societies, is too big for one, or leaves the society's own point outside. "Closed" means a mapped gate or adverts that say gated (`pipeline/gated.py`); "probably closed" means one way in on the street map, or security listed by the portal.
+- **Health check** (`web/src/finder/health.js`): press any spot, society or property for a score out of 10, good and bad points and what is not known. River, forest or a no-homes land plan caps the score. The weights follow the buyer (`BUYERS`: everyone, family, couple or retired, investor, rent it out, weekend home); a check that does not matter to that buyer is left out, not scored low. It is our estimate, not a valuation.
+- **Dealers** (`pipeline/dealers.py`) writes names and areas to the public data, and phone numbers, offices and RERA agents to a private `contacts.json` outside this repo. `npm run build` never contains it. `npm run build:mine` adds it for this computer only; on another device load the file in the Dealers panel.
+
+- **Land plan** answers one question: is this land allowed for a home, a shop, a farm or industry? Green is allowed, red is not. Each of the six land uses can also be shown alone.
+- **Layers** is one flat list, each with its source.
+- **Upcoming** lists roads and projects by stage: being built, waiting, proposed only. Text and sources are in `data/dehradun-projects.json`; routes come from the state public works plan 2026–31 (`pipeline/upcoming.py`). Each one can show the properties within 2 km.
+- **Add** keeps a property you found yourself, with your location, rate, size and the dealer's or owner's phone. It is saved in your browser only (`localStorage`), never sent anywhere. *Saved* can write these to a file and load it on another device.
 
 - **Sources**: Magicbricks, Square Yards, RealEstateIndia and dealers' YouTube videos. 99acres, Housing.com and Makaan refuse automated reading, and Facebook and Instagram need a login, so a visitor adds those links by hand (kept in their browser only).
 - **Location** is graded from evidence, not from the portal's word: society known, seller's own pin, name only, area only, none. The rules are at the top of `pipeline/build_finder.py`. Known wrong points are listed with their source in `data/dehradun-place-fixes.json`.
@@ -51,7 +63,12 @@ python osm_extra.py
 uv run --with numpy --with pyproj --with scipy python upcoming.py     # roads being built or planned
 uv run --with numpy --with pyproj --with scipy python life.py         # schools, hospitals, malls, jams
 uv run --with numpy --with pyproj --with pillow python steep_layer.py
-uv run --with numpy --with pyproj --with scipy python build_finder.py [youtube details.jsonl]   # after build_homes.py and the scripts above; also writes grid.json
+uv run --with numpy --with pyproj --with scipy python build_finder.py cache/yt/details.jsonl   # after build_homes.py and the scripts above; also writes grid.json
+python mdda_plans.py fetch                                        # before approved.py; needs pdftotext
+uv run --with pymupdf --with numpy --with pyproj python approved.py fetch     # last, after build_finder.py: official approved lists
+python gated.py                                                   # after the Magicbricks pages
+uv run --with shapely --with networkx python societies.py fetch   # after approved.py
+python dealers.py <dealers> fetch                                 # after build_finder.py
 ```
 
 ## Refresh the Dehradun data and publish
@@ -67,7 +84,9 @@ python mb_listings.py dehradun           # houses and plots, slow on purpose
 U="uv run --with numpy --with scipy --with pyproj --with pillow --with rasterio --with pymupdf python"
 $U circle_rates.py                       # needs the PDFs in cache/gov/circle
 $U gov_layers.py dehradun plans pictures terrain   # needs the plan sheets and their fits in cache/gov
-$U build_homes.py dehradun [youtube-properties.json]
+$U yt_channels.py <dealers>/cache          # needs --with yt-dlp; newest videos of the popular channels
+$U yt_merge.py <dealers>                   # writes cache/yt/properties.json and details.jsonl
+$U build_homes.py dehradun cache/yt/properties.json <dealers>
 python gov_news.py fetch                 # reads the official pages and prints what is new
 python gov_news.py build                 # after updating data/dehradun-projects.json by hand
 cd ../web && npm ci && npm run build

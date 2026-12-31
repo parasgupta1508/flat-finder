@@ -129,8 +129,10 @@ export function landIn(look, box, lat, lng, r) {
 }
 
 /** Paints the chosen land uses, so the map shows where they are and nothing else. data: RGBA bytes to fill. */
-export function paintUses(look, data, uses) {
-  const rgb = Object.fromEntries(uses.filter((u) => USES[u]).map((u) => [u, [1, 3, 5].map((i) => parseInt(USES[u].color.slice(i, i + 2), 16))]));
+export const YES = '#2f9e5c', NO = '#d98a7c';
+/** With yesNo, the chosen uses are green and every other planned use is a soft red. */
+export function paintUses(look, data, uses, yesNo = false) {
+  const rgb = Object.fromEntries((yesNo ? Object.keys(USES) : uses).filter((u) => USES[u]).map((u) => [u, [1, 3, 5].map((i) => parseInt((yesNo ? (uses.includes(u) ? YES : NO) : USES[u].color).slice(i, i + 2), 16))]));
   let n = 0;
   for (let i = 0; i < data.length; i += 4) { const u = useAt(decodeLand(look.a.subarray(i, i + 3), look.b.subarray(i, i + 3))), c = rgb[u]; if (c) { data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = 150; n++; } }
   return n;

@@ -1,6 +1,6 @@
 """Houses, plots and flats for sale or rent, from Magicbricks listings and dealers' YouTube videos, with land facts.
 
-usage: PYTHONUTF8=1 uv run --with numpy --with pyproj python build_homes.py dehradun [youtube properties.json]
+usage: PYTHONUTF8=1 uv run --with numpy --with pyproj python build_homes.py dehradun [youtube properties.json] [folder with extract.py]
 Reads cache/listings_<city>.json, the YouTube file and cache/gov/facts.npz. Writes web/public/data/<city>-homes.json.
 Private by design: no phone number, no owner or agent name, and points rounded to about 100 m.
 The portal puts nearly every listing on the centre of its area (2 of 3,234 had their own spot). When a listing or a
@@ -197,7 +197,7 @@ def dedupe(items):
     return out
 
 
-def main(city, yt=None):
+def main(city, yt=None, dealers=None):
     cfg = json.loads((ROOT.parent / "data" / "cities.json").read_text(encoding="utf-8"))[city]
     lng0, lat0 = cfg["center"]
     s, w, n, e = cfg["bbox"]
@@ -206,7 +206,7 @@ def main(city, yt=None):
     by_id, names = society_book(json.loads((WEB / f"{city}.json").read_text(encoding="utf-8"))["societies"], areas)
     items = list(from_magicbricks(L, by_id))
     if yt:
-        sys.path.insert(0, str(pathlib.Path(yt).parent.parent))
+        sys.path.insert(0, str(pathlib.Path(dealers or pathlib.Path(yt).parent.parent)))
         from extract import LL
         items += from_youtube(json.loads(pathlib.Path(yt).read_text(encoding="utf-8")), right_places(LL), names)
     items = [x for x in items if not x["lat"] or (s <= x["lat"] <= n and w <= x["lng"] <= e)]
@@ -242,4 +242,4 @@ def main(city, yt=None):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
+    main(*sys.argv[1:4])

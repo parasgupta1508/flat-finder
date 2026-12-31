@@ -335,7 +335,8 @@ def main(details=None):
     for x in prospects.one_voice(offers):
         rates[x["area"].split(", ")[0]].append(x["rate"])
     channels = collections.Counter(x["dealer"] for x in items if x["src"] == "yt" and x.get("dealer"))
-    out = {"made": date.today().isoformat(), "youtube": H["youtube"], "notes": notes, "channels": channels.most_common(),
+    fans = {B.clean_title(d["channel"]): d.get("channel_follower_count") or 0 for d in map(json.loads, open(details, encoding="utf-8")) if d.get("channel")} if details else {}
+    out = {"made": date.today().isoformat(), "youtube": H["youtube"], "notes": notes, "channels": [[c, n, fans.get(c, 0)] for c, n in channels.most_common()],
            "plot_rates": {a: [len(r), round(statistics.median(r))] for a, r in rates.items() if len(r) >= 3}, "circle": H["circle"], "places": places, "zones": zones(items, S), "wide": list(fixes["wide"]), "fixes": {k: v[2] for k, v in fixes["points"].items()},
            "items": [{k: v for k, v in x.items() if v not in (None, "", [])} for x in items]}
     blob = json.dumps(out, ensure_ascii=False, separators=(",", ":"))

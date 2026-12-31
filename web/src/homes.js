@@ -106,7 +106,7 @@ export function decodeLand(a, b) {
 }
 
 // ---------- projects, notices and MDDA cases ----------
-export const STATUS = { open: ['Open', '#5fd08a'], building: ['Being built', '#ffb454'], waiting: ['Waiting for approval', '#7fb6ff'], planned: ['Planned only', '#b79bff'], disputed: ['Disputed', '#ff8f8f'], dropped: ['No plan', '#9a9a9a'] };
+export const STATUS = { open: ['Open', '#5fd08a'], building: ['Being built', '#ffb454'], waiting: ['Waiting for approval', '#7fb6ff'], planned: ['Planned only', '#b79bff'], disputed: ['Disputed', '#ff8f8f'], registered: ['Registered with RERA', '#0b6e99'], dropped: ['No plan', '#9a9a9a'] };
 const kmApart = (a, b, c, d) => Math.hypot((a - c) * 110.9, (b - d) * 111.3 * Math.cos((a * Math.PI) / 180));
 /** Cases gathered by place, because MDDA gives an address and not a point. */
 export function casePlaces(cases) {

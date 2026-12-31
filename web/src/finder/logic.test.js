@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULTS, evidence, fails, grouped, inUse, ownFind, prepare, ring, search, shortlist, spots } from './logic.js';
+import { approvalOf, cameBy, cleanFind, DEFAULTS, evidence, fails, grouped, inUse, ownFind, prepare, ring, search, shortlist, spots, suggest } from './logic.js';
 
 const D = { places: { a: { elev: 950, steep: 2, low: 40, green: 0, river: 200, trees: 900, slope: 2, hills: 9, over: 10 } }, plot_rates: {}, circle: {} };
 const home = (o) => prepare({ id: 'x', src: 'mb', kind: 'plot', deal: 'buy', loc: 'area', lat: 30.3, lng: 78, price: 2e6, plot: 900, area: 'Thano', date: '2026-12-20', ...o }, D);
@@ -59,8 +59,28 @@ describe('counts, groups and map', () => {
   });
   it('closes the circle', () => { const r = ring(30.3, 78, 700); expect(r[0]).toEqual(r.at(-1)); });
 });
+describe('land plan', () => {
+  it('warns about a plot on farm land, but not about farm land sold as such', () => {
+    const E = { ...D, places: { a: { ...D.places.a, use: { farm: 80, home: 20 } } } }, at = (kind) => prepare({ id: 'x', src: 'mb', kind, deal: 'buy', loc: 'area', lat: 30.3, lng: 78, g: 'a', price: 2e6, plot: 900, area: 'Thano', date: '2026-12-20' }, E);
+    expect(at('plot').ask[0]).toMatch(/farm or green-belt/);
+    expect(at('farm').ask.join(' ')).not.toMatch(/farm or green-belt/);
+    const p = shortlist([at('plot')], { weight: { safe: 2 }, size: 20 }, now).pick;
+    expect(p[0]?.bad.join(' ') ?? '').toMatch(/plan shows farm/);
+  });
+});
+
 describe('your own finds', () => {
   it('sorts links by site and reads a map point', () => expect(ownFind({ url: 'https://www.facebook.com/marketplace/item/1', at: '30.2385, 78.2089', kind: 'plot', lakh: '20', gaj: '100' }, {}).home).toMatchObject({ src: 'fb', loc: 'pin', price: 2e6, rate: 20000 }));
+  it('keeps a find made on the spot: no link, a rate, a size in sq m and a phone', () => {
+    const { home } = ownFind({ kind: 'plot', at: '30.238500, 78.208900', size: '100', unit: 'sqm', rate: '20000', phone: '98765 43210', who: 'owner', name: 'Test', acc: 8 }, {});
+    expect(home).toMatchObject({ src: 'my', loc: 'pin', acc: 8, by: 'owner', phone: '98765 43210', calc: 1, rate: 20000, url: null });
+    expect(home.price / 1e5).toBeCloseTo(23.92, 1);
+    expect(ownFind({ kind: 'plot', phone: '12' }, {}).error).toBeTruthy();
+  });
+  it('cleans an entry loaded from a file', () => {
+    expect(cleanFind({ id: 'u1', kind: 'plot', src: 'zz', url: 'javascript:alert(1)', phone: '<b>98765 43210', price: '<i>', lat: 30.2, lng: 78.2, loc: 'pin' })).toMatchObject({ src: 'my', url: null, phone: '98765 43210', price: null, loc: 'pin' });
+    expect(cleanFind({ id: 'x', kind: 'plot' })).toBeNull();
+  });
   it('refuses script links, look-alike hosts and far points', () => {
     expect(ownFind({ url: 'javascript:alert(1)' }, {}).error).toBeTruthy();
     expect(ownFind({ url: 'https://notfacebook.com/x', kind: 'plot' }, {}).home.src).toBe('my');
@@ -123,5 +143,23 @@ describe('one place for each choice', () => {
     expect(miss(h, { plan: ['home'], newRoad: 3, near: ['mall'], nearKm: 2 })).toEqual([]);
     expect(miss(h, { plan: ['farm'], newRoad: 1, near: ['mall', 'cinema'], nearKm: 2, avoid: ['power'], student: true })).toEqual(['plan', 'newRoad', 'near', 'student', 'avoid']);
     expect(miss(home({ lat: undefined }), { near: ['mall'] })).toEqual(['near']);
+  });
+});
+
+describe('approval, source and search box', () => {
+  it('keeps the official list apart from the seller’s claim', () => {
+    expect(approvalOf([{ rera: 'UKREP1' }], 'm')).toEqual(['rera', 'saysM']);
+    const h = home(); h.appr = ['saysM'];
+    expect(miss(h, { appr: ['mdda'] })).toEqual(['appr']);
+    expect(miss(h, { appr: ['mdda', 'saysM'] })).toEqual([]);
+  });
+  it('counts your own YouTube link as yours', () => {
+    expect(cameBy({ src: 'yt', mine: 1 })).toBe('mine');
+    expect(miss(home(), { from: 'yt' })).toEqual(['from']);
+  });
+  it('puts a name that starts with the letters first', () => {
+    const ix = [{ t: 'New Thano Road', n: 90 }, { t: 'Thano', n: 5 }, { t: 'Raipur', n: 9 }];
+    expect(suggest(ix, 'tha').map((x) => x.t)).toEqual(['Thano', 'New Thano Road']);
+    expect(suggest(ix, 't')).toEqual([]);
   });
 });

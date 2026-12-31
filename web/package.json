@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:mine": "vite build && node with-contacts.mjs",
     "preview": "vite preview",
     "test": "vitest run"
   },

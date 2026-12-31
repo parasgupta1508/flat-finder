@@ -13,7 +13,7 @@ export const LOC = {
 export const SOURCES = {
   mb: { name: 'Magicbricks', group: 'sites', color: '#c0392b' }, sy: { name: 'Square Yards', group: 'sites', color: '#a8670a' }, rei: { name: 'RealEstateIndia', group: 'sites', color: '#2867a8' },
   yt: { name: 'YouTube dealers', group: 'social', color: '#d11f1f' }, fb: { name: 'Facebook (added by you)', group: 'social', color: '#2b5fc4' }, ig: { name: 'Instagram (added by you)', group: 'social', color: '#a83a87' },
-  my: { name: 'Other links you added', group: 'mine', color: '#4d5a66' },
+  my: { name: 'Added by you', group: 'mine', color: '#4d5a66' },
 };
 export const GROUPS = { sites: 'Property sites', social: 'Social media', mine: 'Your own finds' };
 export const SETTINGS = {
@@ -34,7 +34,15 @@ export const CHECKS = {
   jam: { name: 'Reported traffic jam within 400 m', src: 'traffic police, in the press', bad: (g, l) => l?.jam[0] <= 400 },
   rail: { name: 'Railway line within 200 m', src: 'OpenStreetMap', bad: (g, l) => l?.rail <= 200 },
 };
-export const DEFAULTS = { mode: 'buy', kinds: [], bhk: [], min: null, max: null, minGaj: null, maxGaj: null, km: 0, plan: [], newRoad: 0, near: [], nearKm: 3, student: false, loc: ['building', 'pin', 'named', 'area', 'none'], src: Object.keys(SOURCES), channelsOff: [], by: '', days: 0, setting: [], said: false, avoid: [], cases: false, odd: false, q: '' };
+/** Approval: what an official list shows, apart from what a seller claims. */
+export const APPROVAL = { rera: { name: 'RERA registered', short: 'RERA registered' }, mdda: { name: 'MDDA approved', short: 'MDDA approved' }, saysR: { name: 'Only the seller says RERA', short: 'says RERA', claim: 1 }, saysM: { name: 'Only the seller says MDDA', short: 'says MDDA', claim: 1 } };
+export function approvalOf(rows, says = '') {
+  return [...(rows.some((r) => r.rera) ? ['rera'] : []), ...(rows.some((r) => r.mdda) ? ['mdda'] : []), ...(says.includes('r') ? ['saysR'] : []), ...(says.includes('m') ? ['saysM'] : [])];
+}
+/** The channel an advert came by. What you added yourself is yours, whatever site it links to. */
+export const FROM = { portal: 'Portals', yt: 'YouTube', mine: 'Added by me' };
+export const cameBy = (h) => (h.mine ? 'mine' : h.src === 'yt' ? 'yt' : 'portal');
+export const DEFAULTS = { appr: [], from: '', mode: 'buy', kinds: [], bhk: [], min: null, max: null, minGaj: null, maxGaj: null, km: 0, plan: [], newRoad: 0, near: [], nearKm: 3, student: false, loc: ['building', 'pin', 'named', 'area', 'none'], src: Object.keys(SOURCES), channelsOff: [], by: '', days: 0, setting: [], said: false, avoid: [], cases: false, odd: false, q: '' };
 
 /** Evidence for a view or setting: what the seller wrote, and what the ground suggests. */
 export function evidence(h) {
@@ -45,6 +53,9 @@ export function evidence(h) {
   }
   return out;
 }
+/** What the plan mostly shows around land sold to build on, when that is not housing. Farm land sold as farm land is fine. */
+const NO_HOMES = { farm: 'farm or green-belt land', open: 'park, river or open land', public: 'land for public use', work: 'industrial land' };
+export const noHomes = (h) => (['plot', 'house'].includes(h.kind) && h.deal === 'buy' && !h.ap?.length && NO_HOMES[h.uses?.[0]]) || null;
 export const problems = (h) => (h.around ? Object.keys(CHECKS).filter((k) => CHECKS[k].bad(h.around, h.life)) : []);
 
 /** Facts worked out once per home, so filtering stays quick. */
@@ -61,8 +72,10 @@ export function prepare(h, D, cases = [], life = null) {
   if (h.bulk) h.ask.push(`${h.bulk} plots here are advertised at this same rate, probably by one dealer. Ask if this exact plot exists and is still free.`);
   const cr = h.kind === 'plot' && h.deal === 'buy' && h.rate && h.area && D.circle[h.area.split(', ')[0]];
   if (cr && h.rate < cr[0] * 0.9) h.ask.unshift(`The rate is below the government’s lowest circle rate here (₹${cr[0].toLocaleString('en-IN')} a gaj). Is the plot really in ${h.area.split(', ')[0]}?`);
+  if (h.ap?.length && noHomes({ ...h, ap: null })) h.ask.unshift(`The land plan mostly shows ${noHomes({ ...h, ap: null })} around here, but a colony of this name is on an official list. Ask for its number and the land-use change order.`);
+  if (noHomes(h)) h.ask.unshift(`The land plan mostly shows ${noHomes(h)} around here. Ask for the land-use certificate and the approved layout before you pay anything.`);
   h.cases = h.lat && !h.wide ? casesNear(cases, h.lat, h.lng).length : 0;
-  h.hay = [h.society, h.area, h.city, h.title, h.text, h.dealer, h.note].filter(Boolean).join(' ').toLowerCase();
+  h.hay = [h.society, h.area, h.city, h.title, h.text, h.dealer, h.note, ...(h.ap || []).map((r) => r.name)].filter(Boolean).join(' ').toLowerCase();
   return h;
 }
 
@@ -79,6 +92,8 @@ const TESTS = {
   student: (h, c) => !c.student || isStudentArea(h.life),
   loc: (h, c) => c.loc.includes(h.loc),
   src: (h, c) => [h.src, ...Object.keys(h.also || {})].some((s) => c.src.includes(s)),
+  from: (h, c) => !c.from || cameBy(h) === c.from,
+  appr: (h, c) => !c.appr.length || c.appr.some((k) => h.appr?.includes(k)),
   channel: (h, c) => h.src !== 'yt' || !c.channelsOff.includes(h.dealer),
   by: (h, c) => !c.by || h.by === c.by,
   days: (h, c, now) => !c.days || (!!h.date && (now - new Date(h.date)) / 864e5 <= c.days),
@@ -103,6 +118,8 @@ export function inUse(c, money = String) {
   for (const k of c.plan) put(`Plan: ${(USES[k]?.name || 'no plan data').toLowerCase()}`, { plan: c.plan.filter((x) => x !== k) });
   if (c.newRoad) put(`New road within ${c.newRoad} km`, { newRoad: 0 });
   for (const k of c.near) put(`${NEAR[k]} within ${c.nearKm} km`, { near: c.near.filter((x) => x !== k) });
+  for (const k of c.appr) put(APPROVAL[k].name, { appr: c.appr.filter((x) => x !== k) });
+  if (c.from) put(`From: ${FROM[c.from].toLowerCase()}`, { from: '' });
   if (c.student) put('Student area', { student: false });
   if (c.km) put(`Within ${c.km} km`, { km: 0 });
   if (c.loc.length < D.loc.length) put(c.loc.length === 1 ? LOC[c.loc[0]].short : `${c.loc.length} of ${D.loc.length} location types`, { loc: D.loc });
@@ -118,7 +135,7 @@ export function inUse(c, money = String) {
 
 /** Matching homes, plus for each choice how many homes it would show if ticked. */
 export function search(items, c, hidden = new Set(), now = Date.now()) {
-  const list = [], n = { kinds: {}, plan: {}, loc: {}, src: {}, setting: {}, avoid: {}, channel: {} }, add = (o, k) => (o[k] = (o[k] || 0) + 1);
+  const list = [], n = { kinds: {}, plan: {}, loc: {}, src: {}, setting: {}, avoid: {}, channel: {}, from: {}, appr: {} }, add = (o, k) => (o[k] = (o[k] || 0) + 1);
   for (const h of items) {
     if (hidden.has(h.id)) continue;
     const f = fails(h, c, now), only = (k) => !f.length || (f.length === 1 && f[0] === k);
@@ -126,6 +143,8 @@ export function search(items, c, hidden = new Set(), now = Date.now()) {
     if (f.every((k) => k === 'kinds')) add(n.kinds, h.kind);
     if (only('plan')) for (const u of h.uses) add(n.plan, u);
     if (only('loc')) add(n.loc, h.loc);
+    if (only('from')) add(n.from, cameBy(h));
+    if (only('appr')) for (const k of h.appr || []) add(n.appr, k);
     if (only('src')) for (const s of [h.src, ...Object.keys(h.also || {})]) add(n.src, s);
     if (only('setting')) for (const e of h.ev) if (e.said || !c.said) add(n.setting, e.k);
     if (only('avoid')) for (const p of h.prob) add(n.avoid, p);
@@ -137,6 +156,7 @@ export function search(items, c, hidden = new Set(), now = Date.now()) {
 const last = (v) => v ?? 1e15, sure = Object.keys(LOC);
 export const SORTS = {
   new: ['Newest first', (a, b) => (b.date || '').localeCompare(a.date || '')],
+  rated: ['Highest score first', (a, b) => (b.hc?.score ?? -1) - (a.hc?.score ?? -1) || (b.hc?.raw ?? 0) - (a.hc?.raw ?? 0)],
   sure: ['Surest location first', (a, b) => sure.indexOf(a.loc) - sure.indexOf(b.loc) || (b.date || '').localeCompare(a.date || '')],
   price: ['Price, low to high', (a, b) => last(a.price) - last(b.price)],
   rate: ['Rate per gaj, low to high', (a, b) => last(a.rate) - last(b.rate)],
@@ -169,17 +189,27 @@ export function ring(lat, lng, r, n = 40) {
   return Array.from({ length: n + 1 }, (_, i) => { const t = (2 * Math.PI * (i % n)) / n; return [+(lng + b * Math.sin(t)).toFixed(5), +(lat + a * Math.cos(t)).toFixed(5)]; });
 }
 /** A pasted link becomes a listing. Only http(s) links; the place comes from a map link, "lat, lng" or an area we know. */
+/** A saved entry read back from a file: only known fields, right types and web links, or null. */
+export function cleanFind(x) {
+  const n = (v) => (Number.isFinite(+v) && +v > 0 ? +v : null), t = (v, len) => (typeof v === 'string' && v ? v.slice(0, len) : null), pin = x?.lat > 29.5 && x.lat < 31 && x.lng > 77.3 && x.lng < 79;
+  if (!x || !/^u\d+$/.test(x.id) || !['plot', 'house', 'flat', 'floor', 'farm', 'commercial'].includes(x.kind)) return null;
+  return { id: x.id, src: ['fb', 'ig', 'yt'].includes(x.src) ? x.src : 'my', mine: 1, kind: x.kind, deal: 'buy', price: n(x.price), calc: x.calc ? 1 : undefined, plot: n(x.plot), rate: n(x.rate), area: t(x.area, 80), note: t(x.note, 200), url: /^https?:\/\//i.test(x.url) ? x.url : null,
+    by: ['owner', 'builder', 'agent'].includes(x.by) ? x.by : 'you', dealer: t(x.dealer, 60), phone: (t(x.phone, 20) || '').replace(/[^\d+ -]/g, '') || null, date: /^\d{4}-\d\d-\d\d$/.test(x.date) ? x.date : new Date().toISOString().slice(0, 10),
+    ...(pin ? { loc: x.loc === 'pin' ? 'pin' : 'area', lat: +x.lat, lng: +x.lng, acc: n(x.acc), ...(x.wide ? { wide: 1 } : {}) } : { loc: 'none' }) };
+}
 export function ownFind(f, places, now = new Date()) {
-  let u;
-  try { u = new URL(f.url.trim()); } catch { return { error: 'Paste the full link, starting with https://' }; }
-  if (!/^https?:$/.test(u.protocol)) return { error: 'Paste the full link, starting with https://' };
-  const host = u.hostname.replace(/^www\./, ''), is = (d) => host === d || host.endsWith(`.${d}`);
+  const raw = (f.url || '').trim(), bad = { error: 'The link should look like https://www.example.com/…' }; let u = null;
+  if (raw) { try { u = new URL(/^[a-z][a-z\d+.-]*:/i.test(raw) ? raw : `https://${raw}`); } catch { return bad; } if (!/^https?:$/.test(u.protocol)) return bad; }
+  const host = u ? u.hostname.replace(/^www\./, '') : '', is = (d) => host === d || host.endsWith(`.${d}`);
   const src = is('facebook.com') || is('fb.watch') || is('fb.com') ? 'fb' : is('instagram.com') ? 'ig' : is('youtube.com') || is('youtu.be') ? 'yt' : 'my';
   const m = (f.at || '').match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{2,3}\.\d{3,})/), p = m ? [+m[1], +m[2]] : null;
   if (p && !(p[0] > 29.5 && p[0] < 31 && p[1] > 77.3 && p[1] < 79)) return { error: 'That map point is not near Dehradun.' };
-  const gaj = +f.gaj || null, price = f.lakh ? Math.round(+f.lakh * 1e5) : null, a = places[f.area];
-  return { home: { id: `u${now.getTime()}`, src, mine: 1, kind: f.kind, deal: 'buy', price, plot: gaj ? gaj * 9 : null, rate: price && gaj && f.kind === 'plot' ? Math.round(price / gaj) : null, area: f.area || null, note: f.note || null, url: u.href, by: 'you', date: now.toISOString().slice(0, 10),
-    ...(p ? { loc: 'pin', lat: p[0], lng: p[1] } : a ? { loc: 'area', ...a } : { loc: 'none' }) } };
+  const phone = (f.phone || '').replace(/[^\d+ -]/g, '').trim();
+  if (f.phone && phone.replace(/\D/g, '').length < 7) return { error: 'The phone number looks too short.' };
+  const plot = f.gaj ? +f.gaj * 9 : f.size ? +f.size * ({ sqft: 1, sqm: 10.7639 }[f.unit] || 9) : null, gaj = plot && plot / 9, land = ['plot', 'farm', 'commercial'].includes(f.kind);
+  const calc = !f.lakh && +f.rate > 0 && gaj ? 1 : undefined, price = f.lakh ? Math.round(+f.lakh * 1e5) : calc ? Math.round(+f.rate * gaj) : null, a = places[f.area];
+  return { home: { id: `u${now.getTime()}`, src, mine: 1, kind: f.kind, deal: 'buy', price, calc, plot: plot && Math.round(plot), rate: +f.rate > 0 ? +f.rate : price && gaj && land ? Math.round(price / gaj) : null, area: f.area || null, note: f.note || null, url: u?.href || null, by: f.who || 'you', dealer: f.name || null, phone: phone || null, date: now.toISOString().slice(0, 10),
+    ...(p ? { loc: 'pin', lat: p[0], lng: p[1], acc: f.acc || null } : a ? { loc: 'area', ...a } : { loc: 'none' }) } };
 }
 
 // ---------- the shortlist ----------
@@ -187,7 +217,7 @@ const ramp = (v, from, to) => Math.max(0, Math.min(1, (v - from) / (to - from)))
 const view = (k) => (h) => { const e = h.ev.find((x) => x.k === k); return e ? [e.said ? 1 : 0.6, e.said ? `${SETTINGS[k].name}: the seller says so` : `${SETTINGS[k].name} likely: ${e.why}`] : h.around ? [0, `No sign of ${k === 'hills' ? 'a hill view' : 'a river'}`] : null; };
 /** Each priority gives [0 to 1, reason], or null when nobody can tell. */
 export const PRIORITIES = {
-  safe: { name: 'Safe, simple land', test: (h) => { if (!h.around) return null; const bad = [...h.prob.map((k) => CHECKS[k].name.toLowerCase()), ...(h.cases ? ['illegal plotting cases nearby'] : [])]; return bad.length ? [bad.length > 1 ? 0 : 0.25, `Land: ${bad.join(', ')}`] : [h.around.home == null ? 0.8 : 1, h.around.home == null ? 'No land problem found nearby, but no plan data' : 'No land problem found nearby']; } },
+  safe: { name: 'Safe, simple land', test: (h) => { if (!h.around) return null; const no = noHomes(h), bad = [...(no ? [`plan shows ${no}`] : []), ...h.prob.map((k) => CHECKS[k].name.toLowerCase()), ...(h.cases ? ['illegal plotting cases nearby'] : [])]; return bad.length ? [bad.length > 1 ? 0 : 0.25, `Land: ${bad.join(', ')}`] : [h.around.home == null ? 0.8 : 1, h.around.home == null ? 'No land problem found nearby, but no plan data' : 'No land problem found nearby']; } },
   known: { name: 'Exact place known', test: (h) => [{ building: 1, pin: 0.8, named: 0.6, area: h.wide ? 0 : 0.2, none: 0 }[h.loc], { building: 'Society on the map', pin: 'Has the seller’s own pin', named: 'Society named', area: 'Only the area is known', none: 'No location' }[h.loc]] },
   price: { name: 'Fair price', test: (h) => { if (!h.rate || !h.usual || h.kind !== 'plot') return null; const r = h.rate / h.usual, pc = Math.round(Math.abs(1 - r) * 100); return r < 0.5 ? [0, `${pc}% under the usual rate, too low to trust`] : [r <= 0.9 ? 1 : r <= 1.05 ? 0.7 : r <= 1.25 ? 0.3 : 0, pc <= 5 ? 'About the usual rate here' : `${pc}% ${r < 1 ? 'under' : 'over'} the usual rate here`]; } },
   hills: { name: 'Hill view', test: view('hills') },
@@ -229,4 +259,11 @@ export function shortlist(list, prefs, now = Date.now()) {
     if (pick.length >= prefs.size) break;
   }
   return { pick, fit: out.length };
+}
+
+/** Suggestions for the search box. index: [{ t: text, k: kind, n }]. Whole starts first, then word starts, then the rest; more adverts first. */
+export function suggest(index, q, max = 9) {
+  const t = q.trim().toLowerCase(); if (t.length < 2) return [];
+  const rank = (x) => { const v = x.t.toLowerCase(); return v.startsWith(t) ? 0 : v.includes(` ${t}`) ? 1 : t.length > 2 && v.includes(t) ? 2 : 9; };
+  return index.map((x) => [rank(x), x]).filter(([k]) => k < 9).sort((a, b) => a[0] - b[0] || (b[1].n || 0) - (a[1].n || 0)).slice(0, max).map(([, x]) => x);
 }

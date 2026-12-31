@@ -12,3 +12,7 @@ pipeline/cache_*.log
 data/verified/*-ai.json.bak
 
 .wrangler/
+
+# phone numbers stay private
+contacts.json
+web/public/data/private/
