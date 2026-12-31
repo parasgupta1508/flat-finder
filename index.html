@@ -6,10 +6,10 @@
 <title>Dehradun Property Finder</title>
 <meta name="description" content="Plots, houses and flats around Dehradun from property sites and YouTube dealers on one map, with how sure the location is and what the land is like.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 26 12 9l6 9 4-6 8 14z' fill='%23b8430f'/></svg>">
-  <script type="module" crossorigin src="./assets/index-CcXVA7nP.js"></script>
+  <script type="module" crossorigin src="./assets/index-BkdW3hJS.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/homes-DZsKlPE5.js">
   <link rel="stylesheet" crossorigin href="./assets/homes-DknwiH50.css">
-  <link rel="stylesheet" crossorigin href="./assets/index-BCkXEHls.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-D2AkHD-S.css">
 </head>
 <body>
 <nav id="rail" aria-label="Menu"><button data-open="filters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Filters</span></button><button data-open="soc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10l8-6 8 6v10zM9 20v-6h6v6"/></svg><span>Societies</span></button><button data-open="dealers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z"/></svg><span>Dealers</span></button><button data-open="land"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg><span>Land plan</span></button><button data-open="infra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21l2-18M16 21L14 3M12 5v2M12 11v2M12 17v2"/></svg><span>Upcoming</span></button><button data-open="around"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"/></svg><span>Layers</span></button><button data-open="facts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span>Rates</span></button><button data-add class="plus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add</span></button></nav>
@@ -90,6 +90,9 @@
     <div class="main">
       <input id="deal-q" type="search" placeholder="Area or dealer name" aria-label="Search dealers" autocomplete="off">
       <div class="chips" id="deal-kind"></div>
+      <div class="line"><label for="deal-sort">Sort by</label><select id="deal-sort"></select></div>
+      <select id="deal-area" aria-label="Area to sort from" hidden></select>
+      <p class="fine" id="deal-note"></p>
       <label class="switch" id="deal-sw"><input type="checkbox" data-l="agents"><span>Show offices on the map</span></label>
       <div id="deal-load"></div>
     </div>
