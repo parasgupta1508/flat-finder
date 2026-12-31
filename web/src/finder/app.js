@@ -24,6 +24,7 @@ let c = { ...DEFAULTS, ...store.get('filters4', {}), q: '' };
 let on = store.get('layers3', ['soc']).filter((k) => ALL.some((l) => l.id === k)), base = store.get('base', 'map'), strength = store.get('strength', 65), sort = store.get('sort2', 'best'), group = store.get('group2', 'none');
 const saved = new Set(store.get('saved', [])), hidden = new Set(store.get('hidden', [])), openGroups = new Map();
 let mine = store.get('mine', []), prefs = { ...PREFS, ...store.get('prefs', {}) };
+if (!store.get('prefs-rated', 0)) { prefs.weight = { rating: PREFS.weight.rating, ...prefs.weight }; store.set('prefs-rated', 1); store.set('prefs', prefs); }   // choices saved before the overall rating was one of them
 const phone = () => innerWidth <= 860, PANELS_OK = ['filters', 'soc', 'dealers', 'land', 'infra', 'around', 'facts'];
 let left = phone() ? '' : (PANELS_OK.includes(store.get('left2', '')) ? store.get('left2', '') : ''), right = phone() ? false : store.get('right', true), lastLeft = left || 'filters', opened = false;   // which panel is open, and whether a property opened the right one
 let landOn = store.get('land', false), infraKind = 'all', infraOpen = null, homesOn = store.get('homes', true), appr = null, index = [], socs = [], socOf = new Map(), sf = { ...NO_FACETS }, socAll = false, dealers = [], dealKind = 'sell', dealAll = false, book = null, reach = null, usualRates = null, three = false, findKind = '';
@@ -242,7 +243,7 @@ function setBuyer(k) {
   buyer = k; store.set('buyer', k); $('buyer').value = k; $('buyer-why').textContent = BUYERS[k].why;
   for (const h of items) rateHome(h); for (const x of socs) delete x.hc;
   if (boxed) for (const el of document.querySelectorAll('.hc-wrap')) el.innerHTML = hcInner(boxed);
-  refreshSoc(); drawList();
+  refreshSoc(); best = shortlist(list, prefs); drawList();
 }
 let boxed = null;
 const meter = (p) => `<div class="meter ${p.score == null ? 'none' : ''}" style="--c:${p.score == null ? '#8a8a8a' : gradeColor(p.score)};--w:${(p.score || 0) * 10}%"><span>${p.name}</span><i></i><b>${p.score == null ? '?' : p.score.toFixed(1)}</b><small>${esc(p.facts.join(' · '))}</small></div>`;

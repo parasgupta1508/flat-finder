@@ -96,6 +96,8 @@ describe('shortlist', () => {
     expect(p[0].good).toEqual(['Society on the map']);
     expect(p[1].bad).toEqual(['Only the area is known']);
   });
+  it('puts the better rated home first', () => { const p = run([{ ...home({ id: 'a' }), hc: { score: 5.6 } }, { ...home({ id: 'b' }), hc: { score: 8.4 } }, home({ id: 'c' })], { rating: 2 }); expect(p.map((x) => x.h.id)).toEqual(['b', 'a', 'c']); expect(p[0].good).toEqual(['Rated 8.4 of 10']); });
+  it('does not call land free of problems when an approved colony stands on farm land in the plan', () => { const h = { ...home(), around: { home: 10 }, uses: ['farm'], prob: [], ap: [{}] }; expect(run([h], { safe: 2 })[0].bad.join()).toMatch(/plan shows farm/); });
   it('orders but never drops a home for a priority', () => expect(run([home({ by: 'agent' }), home(), home({ id: 'o', by: 'owner', area: 'B' })], { owner: 2 }).map((x) => x.score)).toEqual([100, 30, 0]));
   it('says what it could not check instead of guessing', () => expect(run([home()], { safe: 2 })[0].unknown).toEqual(['Safe, simple land']));
   it('never picks homes with no place, no price or an odd price', () => expect(run([home({ loc: 'none' }), home({ price: null }), home({ odd: 1 })], { known: 1 })).toEqual([]));

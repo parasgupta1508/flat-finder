@@ -230,7 +230,8 @@ const ramp = (v, from, to) => Math.max(0, Math.min(1, (v - from) / (to - from)))
 const view = (k) => (h) => { const e = h.ev.find((x) => x.k === k); return e ? [e.said ? 1 : 0.6, e.said ? `${SETTINGS[k].name}: the seller says so` : `${SETTINGS[k].name} likely: ${e.why}`] : h.around ? [0, `No sign of ${k === 'hills' ? 'a hill view' : 'a river'}`] : null; };
 /** Each priority gives [0 to 1, reason], or null when nobody can tell. */
 export const PRIORITIES = {
-  safe: { name: 'Safe, simple land', test: (h) => { if (!h.around) return null; const no = noHomes(h), bad = [...(no ? [`plan shows ${no}`] : []), ...h.prob.map((k) => CHECKS[k].name.toLowerCase()), ...(h.cases ? ['illegal plotting cases nearby'] : [])]; return bad.length ? [bad.length > 1 ? 0 : 0.25, `Land: ${bad.join(', ')}`] : [h.around.home == null ? 0.8 : 1, h.around.home == null ? 'No land problem found nearby, but no plan data' : 'No land problem found nearby']; } },
+  rating: { name: 'Overall rating', test: (h) => (h.hc?.score == null ? null : [ramp(h.hc.score, 3, 9), `Rated ${h.hc.score.toFixed(1)} of 10`]) },
+  safe: { name: 'Safe, simple land', test: (h) => { if (!h.around) return null; const no = noHomes({ ...h, ap: null }), bad = [...(no ? [`plan shows ${no}`] : []), ...h.prob.map((k) => CHECKS[k].name.toLowerCase()), ...(h.cases ? ['illegal plotting cases nearby'] : [])]; return bad.length ? [bad.length > 1 ? 0 : 0.25, `Land: ${bad.join(', ')}`] : [h.around.home == null ? 0.8 : 1, h.around.home == null ? 'No land problem found nearby, but no plan data' : 'No land problem found nearby']; } },
   known: { name: 'Exact place known', test: (h) => [{ building: 1, pin: 0.8, named: 0.6, area: h.wide ? 0 : 0.2, none: 0 }[h.loc], { building: 'Society on the map', pin: 'Has the seller’s own pin', named: 'Society named', area: 'Only the area is known', none: 'No location' }[h.loc]] },
   price: { name: 'Fair price', test: (h) => { if (!h.rate || !h.usual || h.kind !== 'plot') return null; const r = h.rate / h.usual, pc = Math.round(Math.abs(1 - r) * 100); return r < 0.5 ? [0, `${pc}% under the usual rate, too low to trust`] : [r <= 0.9 ? 1 : r <= 1.05 ? 0.7 : r <= 1.25 ? 0.3 : 0, pc <= 5 ? 'About the usual rate here' : `${pc}% ${r < 1 ? 'under' : 'over'} the usual rate here`]; } },
   hills: { name: 'Hill view', test: view('hills') },
@@ -245,7 +246,7 @@ export const PRIORITIES = {
   owner: { name: 'Direct from owner', test: (h) => (h.by ? [h.by === 'owner' ? 1 : 0, h.by === 'owner' ? 'Owner is selling' : `Seller is ${h.by === 'agent' || h.by === 'you' ? `${h.by === 'agent' ? 'an agent' : 'not recorded'}` : `a ${h.by}`}`] : null) },
   fresh: { name: 'Posted recently', test: (h, now) => { if (!h.date) return null; const d = Math.max(0, Math.round((now - new Date(h.date)) / 864e5)); return [1 - ramp(d, 15, 60), d < 2 ? 'Posted in the last two days' : `Posted ${d} days ago`]; } },
 };
-export const PREFS = { weight: { safe: 2, known: 2, price: 1, fresh: 1 }, size: 20 };   // 1 = some, 2 = a lot
+export const PREFS = { weight: { rating: 2, safe: 2, known: 2, price: 1, fresh: 1 }, size: 20 };   // 1 = some, 2 = a lot
 const UNKNOWN = 0.3;   // not knowing is worse than an average answer, better than a bad one
 
 /** The best homes for these priorities, best first, each with its reasons. No more than three from one area, two from one society. */
