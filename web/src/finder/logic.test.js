@@ -91,7 +91,7 @@ describe('shortlist', () => {
   it('takes at most two from one society', () => expect(run([1, 2, 3].map((i) => home({ id: `${i}`, society: 'Green Park' })), { known: 1 })).toHaveLength(2));
   it('judges price only with enough plots and not along a whole road', () => {
     const at = (n, wide) => prepare({ id: 'x', kind: 'plot', deal: 'buy', area: 'Thano', rate: 20000 }, { ...D, plot_rates: { Thano: [n, 25000] }, wide }).usual;
-    expect([at(7), at(8), at(8, ['Thano'])]).toEqual([null, 25000, null]);
+    expect([at(5), at(6), at(6, ['Thano'])]).toEqual([null, 25000, null]);
   });
 });
 
@@ -112,9 +112,16 @@ describe('one place for each choice', () => {
   });
   it('lists each filter in use, and removing them all gives the defaults back', () => {
     expect(inUse(DEFAULTS)).toEqual([]);
-    const c = { ...DEFAULTS, q: 'thano', kinds: ['plot'], min: 3e6, minGaj: 100, maxGaj: 200, bhk: [5, 3], km: 10, loc: ['pin'], setting: ['river'], avoid: ['low'], cases: true, odd: true, by: 'owner', days: 7, src: ['mb'], channelsOff: ['A'] };
+    const c = { ...DEFAULTS, q: 'thano', kinds: ['plot'], min: 3e6, minGaj: 100, maxGaj: 200, bhk: [5, 3], km: 10, loc: ['pin'], setting: ['river'], avoid: ['low'], cases: true, odd: true, by: 'owner', days: 7, plan: ['home'], newRoad: 3, near: ['mall'], nearKm: 3, student: true, src: ['mb'], channelsOff: ['A'] };
     const used = inUse(c);
-    expect(used.map((x) => x.label)).toEqual(['“thano”', 'Plot', 'From 3000000', '100 to 200 gaj', '3, 5+ BHK', 'Within 10 km', 'Seller’s pin', 'River', 'No low ground by a river', 'No illegal plotting nearby', 'No odd prices', 'Seller: owner', 'Last 7 days', 'Some websites or channels off']);
+    expect(used.map((x) => x.label)).toEqual(['“thano”', 'Plot', 'From 3000000', '100 to 200 gaj', '3, 5+ BHK', 'Plan: homes allowed', 'New road within 3 km', 'Mall within 3 km', 'Student area', 'Within 10 km', 'Seller’s pin', 'River', 'No low ground by a river', 'No illegal plotting nearby', 'No odd prices', 'Seller: owner', 'Last 7 days', 'Some websites or channels off']);
     expect(used.reduce((a, x) => ({ ...a, ...x.patch }), c)).toEqual(DEFAULTS);
+  });
+  it('filters by plan use, new road and everyday places, and drops homes nobody can place', () => {
+    const P = { ...D, places: { p: { use: { home: 70, farm: 30 }, home: 70, near: { building: 2000, planned: 9000, power: 200 } } } }, life = { places: { mall: [[30.31, 78, 'M']] }, jams: [], rail: [] };
+    const h = prepare({ id: 'x', src: 'mb', kind: 'plot', deal: 'buy', loc: 'area', lat: 30.3, lng: 78, price: 1, area: 'T', g: 'p' }, P, [], life);
+    expect(miss(h, { plan: ['home'], newRoad: 3, near: ['mall'], nearKm: 2 })).toEqual([]);
+    expect(miss(h, { plan: ['farm'], newRoad: 1, near: ['mall', 'cinema'], nearKm: 2, avoid: ['power'], student: true })).toEqual(['plan', 'newRoad', 'near', 'student', 'avoid']);
+    expect(miss(home({ lat: undefined }), { near: ['mall'] })).toEqual(['near']);
   });
 });

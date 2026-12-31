@@ -38,14 +38,20 @@ Click any spot for its land report. It is a first check, not legal advice.
 - **Sources**: Magicbricks, Square Yards, RealEstateIndia and dealers' YouTube videos. 99acres, Housing.com and Makaan refuse automated reading, and Facebook and Instagram need a login, so a visitor adds those links by hand (kept in their browser only).
 - **Location** is graded from evidence, not from the portal's word: society known, seller's own pin, name only, area only, none. The rules are at the top of `pipeline/build_finder.py`. Known wrong points are listed with their source in `data/dehradun-place-fixes.json`.
 - **Shortlist** orders the matching homes by the priorities under "Ranked by" (`shortlist` in `web/src/finder/logic.js`). Anything unknown is said, not guessed.
+- **Purposes** (`PURPOSES` in `web/src/finder/plan.js`) set the filters and score every 500 m square of the valley, listed or not. Good squares side by side make a *target area*. A price needs 5 different offers: one dealer repeating a rate counts once.
+- **Master plan** filters keep homes standing mostly on the chosen land use and paint that land. Click any empty spot to read land use, acres, distances and warnings, and save it with a note.
+- **Upcoming roads** are traced from published descriptions; each line says how. Roads whose route is not public have no line.
+- **Everyday places** come from OpenStreetMap and are incomplete. Traffic jam spots are those the traffic police named (`data/dehradun-jams.json`). Water supply, power cuts and phone signal have no public data.
 - **Views** come from the seller's words, or are suggested by the land (marked "?").
 
 ```bash
 cd pipeline
 python portal_crawl.py squareyards && python portal_crawl.py realestateindia   # delete their cache folders first for new listings
 python osm_extra.py
+uv run --with numpy --with pyproj --with scipy python upcoming.py     # roads being built or planned
+uv run --with numpy --with pyproj --with scipy python life.py         # schools, hospitals, malls, jams
 uv run --with numpy --with pyproj --with pillow python steep_layer.py
-uv run --with numpy --with pyproj --with scipy python build_finder.py [youtube details.jsonl]   # after build_homes.py
+uv run --with numpy --with pyproj --with scipy python build_finder.py [youtube details.jsonl]   # after build_homes.py and the scripts above; also writes grid.json
 ```
 
 ## Refresh the Dehradun data and publish

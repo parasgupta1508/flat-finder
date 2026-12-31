@@ -7,7 +7,7 @@ export const LAYERS = [
     { id: 'plan2031', name: 'Doon Valley plan 2031', color: '#ffbf00', pic: 1, src: MDDA31, note: 'Doiwala, airport, Thano, Selaqui, Sahaspur. The Thano sheet can be 200 m off.', key: [['#ffbf00', 'Residential'], ['#0000ff', 'Commercial'], ['#8a00b8', 'Industrial'], ['#ff3f00', 'Public'], ['#6edc46', 'Farm, recreation'], ['#bfff00', 'Orchard'], ['#259500', 'Forest, tea'], ['#00bfff', 'River'], ['#ff7be0', 'See city plan']] },
   ]],
   ['Government alerts', [
-    { id: 'projects', name: 'Upcoming projects', color: '#ff8c1a', dot: 1, src: ['Official pages and news, linked on each', ''] },
+    { id: 'projects', name: 'Upcoming roads and projects', color: '#d9480f', line: 1, src: ['Official pages and news, linked on each', ''], note: 'Solid: being built or partly open. Dashed: waiting, disputed or planned. Click one for how its line was drawn.' },
     { id: 'cases', name: 'Illegal plotting cases', color: '#c62828', dot: 1, src: ['MDDA case lists', 'https://mddaonline.in/index.php/illegal-unauthorized-plotting/'], note: 'Pins mark the area, not the plot.' },
   ]],
   ['Forest and restricted land', [
@@ -26,13 +26,15 @@ export const LAYERS = [
     { id: 'relief', name: 'Hill shading', color: '#8b8f8c', src: ['Terrain Tiles on AWS', 'https://registry.opendata.aws/terrain-tiles/'] },
   ]],
   ['Things to stay away from', [
-    { id: 'power', name: 'High-voltage lines', color: '#8e24aa', line: 1, extra: 1, src: OSM },
+    { id: 'power', name: 'High-voltage lines, substations', color: '#8e24aa', line: 1, extra: 1, kinds: ['power', 'substation'], src: OSM, note: 'Zoom in for the voltage. New lines are planned, but their routes are not public.' },
+    { id: 'jam', name: 'Reported traffic jams', color: '#b71c1c', line: 1, src: ['Traffic police chief, in the press, 2026', 'https://pioneeredge.in/poor-civic-discipline-worsening-doons-traffic-say-residents-and-officials/'] },
+    { id: 'rail', name: 'Railway line', color: '#5d4037', line: 1, src: OSM },
     { id: 'waste', name: 'Landfill and quarries', color: '#6d4c41', extra: 1, src: OSM },
     { id: 'industry', name: 'Industrial land', color: '#8d7bb5', extra: 1, src: OSM },
   ]],
-  ['Useful nearby', [
-    { id: 'hospital', name: 'Hospitals', color: '#d81b60', dot: 1, extra: 1, src: OSM },
-    { id: 'school', name: 'Schools and colleges', color: '#3949ab', dot: 1, extra: 1, src: OSM },
+  ['Everyday places', [
+    ...[['school', 'Schools', '#3949ab'], ['university', 'Universities, colleges', '#6a1b9a'], ['institute', 'Institutes, coaching', '#8e5bb5'], ['hospital', 'Hospitals', '#d81b60'], ['office', 'Government offices', '#455a64'], ['mall', 'Malls', '#ef6c00'], ['cinema', 'Cinemas', '#c2185b'], ['market', 'Markets, supermarkets', '#558b2f'], ['park', 'Parks', '#2e7d32'], ['bus', 'Bus stops', '#0277bd'], ['food', 'Places to eat', '#a1662f']].map(([id, name, color]) => ({ id, name, color, dot: 1, life: 1, src: OSM })),
+    { id: 'student', name: 'Student areas', color: '#6a1b9a', src: ['Our estimate from colleges, institutes, hostels', ''], note: 'Darker means more of them close together.' },
     { id: 'station', name: 'Railway stations, airport', color: '#37474f', dot: 1, extra: 1, src: OSM },
     { id: 'viewpoint', name: 'Viewpoints and waterfalls', color: '#00897b', dot: 1, extra: 1, src: OSM },
   ]],
@@ -50,7 +52,7 @@ export const point = (lng, lat, properties) => ({ type: 'Feature', properties, g
 
 /** Adds one layer's sources and map layers below the homes. Safe to call twice. */
 export function addLayer(map, l, { base, gov, strength, data }) {
-  const under = map.getLayer('spot-fill') ? 'spot-fill' : undefined, id = `L-${l.id}`;
+  const under = map.getLayer('target-fill') ? 'target-fill' : undefined, id = `L-${l.id}`;
   if (map.getLayer(id) || map.getSource(id)) return;
   const src = (n, s) => map.getSource(n) || map.addSource(n, s);
   if (l.pic) {
@@ -65,20 +67,29 @@ export function addLayer(map, l, { base, gov, strength, data }) {
     map.addSource(id, { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 13, attribution: 'Terrain Tiles: Mapzen, AWS' });
     map.addLayer({ id, type: 'hillshade', source: id, paint: { 'hillshade-exaggeration': 0.55 } }, under);
   } else if (l.nat || l.extra) {
-    const s = l.nat ? 'nature' : 'extra', kinds = l.nat || [l.id];
+    const s = l.nat ? 'nature' : 'extra', kinds = l.nat || l.kinds || [l.id];
     src(s, { type: 'geojson', data: `${base}gov/${l.nat ? 'land' : 'extra'}.geojson` });
     const f = (t) => ['all', ['in', ['get', 'kind'], ['literal', kinds]], ['==', ['geometry-type'], t]];
     map.addLayer({ id, type: 'fill', source: s, filter: f('Polygon'), paint: { 'fill-color': l.color, 'fill-opacity': strength * 0.55, 'fill-outline-color': l.color } }, under);
-    map.addLayer({ id: `${id}-line`, type: 'line', source: s, filter: f('LineString'), paint: { 'line-color': l.color, 'line-width': l.id === 'river' ? 2.6 : 1.5 } }, under);
+    map.addLayer({ id: `${id}-line`, type: 'line', source: s, filter: f('LineString'), paint: { 'line-color': l.color, 'line-width': l.id === 'river' || l.id === 'power' ? 2.4 : 1.5 } }, under);
     if (l.extra) map.addLayer({ id: `${id}-dot`, type: 'circle', source: s, filter: f('Point'), paint: { 'circle-radius': 4.5, 'circle-color': l.color, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.3 } }, under);
     map.addLayer({ id: `${id}-name`, type: 'symbol', source: s, minzoom: l.nat ? 11 : 13, filter: ['all', ['in', ['get', 'kind'], ['literal', kinds]], ['has', 'name']], layout: { 'text-field': ['coalesce', ['get', 'name'], ''], 'text-font': FONT, 'text-size': 11, 'text-offset': l.dot ? [0, 1] : [0, 0], 'symbol-placement': l.line ? 'line' : 'point' }, paint: { 'text-color': l.color, 'text-halo-color': '#fff', 'text-halo-width': 1.4 } }, under);
+  } else if (l.id === 'student') {
+    map.addSource(id, { type: 'geojson', data: fc(data.student()) });
+    map.addLayer({ id, type: 'heatmap', source: id, paint: { 'heatmap-weight': ['get', 'w'], 'heatmap-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, 12, 15, 380], 'heatmap-intensity': 0.35, 'heatmap-opacity': 0.55, 'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(106,27,154,0)', 0.25, 'rgba(149,117,205,.5)', 1, '#6a1b9a'] } }, under);
+  } else if (l.life || ['projects', 'jam', 'rail'].includes(l.id)) {
+    map.addSource(id, { type: 'geojson', data: fc(data[l.life ? 'life' : l.id](l.id)) });
+    const line = (n, f, paint) => map.addLayer({ id: n, type: 'line', source: id, filter: ['all', ['!=', ['geometry-type'], 'Point'], f], layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': l.color, 'line-width': l.id === 'rail' ? 2 : 4.5, 'line-opacity': 0.9, ...paint } }, under);
+    if (l.line) { line(id, ['!', ['to-boolean', ['get', 'maybe']]], {}); line(`${id}-maybe`, ['to-boolean', ['get', 'maybe']], { 'line-dasharray': [2, 1.2] }); }
+    if (l.id === 'rail') return;
+    map.addLayer({ id: `${id}-dot`, type: 'circle', source: id, filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': l.life ? 4.5 : 6.5, 'circle-color': l.color, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.4 } }, under);
+    map.addLayer({ id: `${id}-name`, type: 'symbol', source: id, minzoom: l.life ? 13 : 11.5, filter: ['==', ['geometry-type'], 'Point'], layout: { 'text-field': ['get', 'label'], 'text-font': FONT, 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': l.color, 'text-halo-color': '#fff', 'text-halo-width': 1.5 } }, under);
   } else {
     const rows = data[l.id]();
     map.addSource(id, { type: 'geojson', data: fc(rows) });
-    if (l.id === 'projects') map.addLayer({ id, type: 'line', source: id, filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': l.color, 'line-width': 4, 'line-opacity': 0.8, 'line-dasharray': [2, 1] } }, under);
-    const n = l.id === 'projects' ? `${id}-dot` : id, tag = l.id === 'prices' || l.id === 'zones';
+    const n = id, tag = l.id === 'prices' || l.id === 'zones';
     if (!tag) map.addLayer({ id: n, type: 'circle', source: id, filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': l.id === 'cases' ? ['interpolate', ['linear'], ['get', 'n'], 1, 7, 12, 14] : 7, 'circle-color': l.color, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.6 } });
-    map.addLayer({ id: tag ? id : `${id}-name`, type: 'symbol', source: id, filter: ['==', ['geometry-type'], 'Point'], minzoom: l.id === 'projects' ? 11 : 0, layout: { 'text-field': ['get', 'label'], 'text-font': BOLD, 'text-size': l.id === 'cases' ? 11 : 12, 'text-offset': l.id === 'projects' ? [0, 1.3] : [0, 0], 'text-allow-overlap': l.id === 'cases' },
+    map.addLayer({ id: tag ? id : `${id}-name`, type: 'symbol', source: id, filter: ['==', ['geometry-type'], 'Point'], layout: { 'text-field': ['get', 'label'], 'text-font': BOLD, 'text-size': l.id === 'cases' ? 11 : 12, 'text-allow-overlap': l.id === 'cases' },
       paint: { 'text-color': l.id === 'cases' ? '#fff' : ['coalesce', ['get', 'color'], l.color], 'text-halo-color': l.id === 'cases' ? l.color : '#fff', 'text-halo-width': l.id === 'cases' ? 0 : 1.8 } });
   }
 }

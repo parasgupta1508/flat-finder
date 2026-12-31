@@ -18,6 +18,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import build_homes as B
+import prospects
 
 HERE = Path(__file__).parent
 WEB = HERE.parent / "web/public/data"
@@ -196,7 +197,7 @@ def zones(items, S):
     for z in json.load(open(HERE.parent / "data/dehradun-zones.json", encoding="utf-8"))["zones"]:
         lat, lng = z["at"]
         g = S.at(lat, lng, 700)
-        r = sorted(x["rate"] for x in items if x["kind"] == "plot" and x.get("rate") and x.get("lat") and not x.get("wide") and B.km(x["lat"], x["lng"], lat, lng) < 2.5)
+        r = sorted(x["rate"] for x in prospects.one_voice([x for x in items if x["kind"] == "plot" and x.get("rate") and x.get("lat") and not x.get("wide")]) if B.km(x["lat"], x["lng"], lat, lng) < 2.5)
         z["seen"] = [len(r), r[len(r) // 4], r[len(r) // 2], r[3 * len(r) // 4]] if len(r) >= 5 else [len(r)]
         out.append({**z, "g": g})
     return out
@@ -310,7 +311,7 @@ def main(details=None):
         if x.get("lat"):
             x["km"] = round(B.km(x["lat"], x["lng"], *CENTRE))
     land = B.Land(HERE / "cache/gov/facts.npz")
-    S, places = Setting(land), {}
+    S, places, near = Setting(land), {}, prospects.Near(land)
     for x in items:
         if not x.get("lat") or x.get("wide"):
             continue
@@ -318,13 +319,21 @@ def main(details=None):
         k = f"{x['lat']},{x['lng']},{r}"
         if k not in places:
             places[k] = S.at(x["lat"], x["lng"], r)
+            if places[k]:
+                places[k].update(near.at(x["lat"], x["lng"], r))
         if places[k]:
             x["g"] = k
     places = {k: v for k, v in places.items() if v}
+    centres = {**areas, **{a: v[:2] for a, v in fixes["points"].items()}}
+    prospects.grid(land, near, [x for x in items if not x.get("clash")], {a: v for a, v in centres.items() if a not in fixes["wide"] and a not in fixes["unplaced"] and a not in fixes["same_as"]})
     rates = collections.defaultdict(list)
-    for x in items:
-        if x["kind"] == "plot" and x.get("rate") and x.get("area") and not x.get("clash"):
-            rates[x["area"].split(", ")[0]].append(x["rate"])
+    offers = [x for x in items if x["kind"] == "plot" and x.get("rate") and x.get("area") and not x.get("clash")]
+    same = collections.Counter((x["src"], x["area"], round(x["rate"], -2)) for x in offers)
+    for x in offers:
+        n = same[(x["src"], x["area"], round(x["rate"], -2))]
+        x["bulk"] = n if n >= 8 else None
+    for x in prospects.one_voice(offers):
+        rates[x["area"].split(", ")[0]].append(x["rate"])
     channels = collections.Counter(x["dealer"] for x in items if x["src"] == "yt" and x.get("dealer"))
     out = {"made": date.today().isoformat(), "youtube": H["youtube"], "notes": notes, "channels": channels.most_common(),
            "plot_rates": {a: [len(r), round(statistics.median(r))] for a, r in rates.items() if len(r) >= 3}, "circle": H["circle"], "places": places, "zones": zones(items, S), "wide": list(fixes["wide"]), "fixes": {k: v[2] for k, v in fixes["points"].items()},

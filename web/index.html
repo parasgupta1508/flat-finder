@@ -18,18 +18,29 @@
 
   <div class="scroll" data-side="filters">
     <div class="main">
+      <div class="f"><label for="purpose">Purpose</label><select id="purpose"></select></div>
+      <p class="fine" id="purpose-tip"></p>
       <input id="q" type="search" placeholder="Search area, society or dealer" autocomplete="off" aria-label="Search area, society or dealer">
-      <div class="seg" id="mode"></div>
-      <h3 id="t-type">Type <small>pick none for all homes</small></h3><div class="chips grid" id="kinds" role="group" aria-labelledby="t-type"></div>
-      <h3>Price, <span id="unit">₹ lakh</span></h3>
-      <div class="range"><input id="min" type="number" min="0" step="any" placeholder="Lowest" aria-label="Lowest price"><span>to</span><input id="max" type="number" min="0" step="any" placeholder="Highest" aria-label="Highest price"></div>
-      <div class="chips tight" id="quick" aria-label="Quick budgets"></div>
-      <h3>Size, gaj</h3>
-      <div class="range"><input id="minGaj" type="number" min="0" placeholder="Smallest" aria-label="Smallest size in gaj"><span>to</span><input id="maxGaj" type="number" min="0" placeholder="Largest" aria-label="Largest size in gaj"></div>
-      <div id="bhk-row"><h3 id="t-bhk">Bedrooms</h3><div class="chips tight" id="bhk" role="group" aria-labelledby="t-bhk"></div></div>
+      <div class="f"><span>Deal</span><div class="seg" id="mode"></div></div>
+      <div class="f"><span id="t-type">Type</span><div class="chips three" id="kinds" role="group" aria-labelledby="t-type"></div></div>
+      <div class="f"><span id="unit">₹ lakh</span><div class="range"><input id="min" type="number" min="0" step="any" placeholder="Lowest" aria-label="Lowest price"><span>to</span><input id="max" type="number" min="0" step="any" placeholder="Highest" aria-label="Highest price"></div></div>
+      <div class="f"><span>Size, gaj</span><div class="range"><input id="minGaj" type="number" min="0" placeholder="Smallest" aria-label="Smallest size in gaj"><span>to</span><input id="maxGaj" type="number" min="0" placeholder="Largest" aria-label="Largest size in gaj"></div></div>
+      <div class="f" id="bhk-row"><span id="t-bhk">Bedrooms</span><div class="chips tight" id="bhk" role="group" aria-labelledby="t-bhk"></div></div>
     </div>
-    <details><summary>Location<em id="s-loc"></em></summary><div class="in">
-      <div class="line"><label for="km">Distance from the city centre</label><select id="km"><option value="0">Any</option><option value="5">Within 5 km</option><option value="10">Within 10 km</option><option value="15">Within 15 km</option><option value="20">Within 20 km</option></select></div>
+    <details open><summary>Master plan<em id="s-plan"></em></summary><div class="in">
+      <p class="fine">Pick a land use. The map paints that land, and the list keeps homes standing mostly on it.</p>
+      <div id="plan"></div>
+      <p class="fine">2041 draft first, else the 2031 valley plan. Edges can be 60 to 140 m off.</p>
+    </div></details>
+    <details><summary>What must be nearby<em id="s-near"></em></summary><div class="in">
+      <div class="chips" id="near"></div>
+      <div class="line"><label for="nearKm">Each within</label><select id="nearKm"><option value="1">1 km</option><option value="2">2 km</option><option value="3">3 km</option><option value="5">5 km</option><option value="8">8 km</option></select></div>
+      <label class="tick"><input type="checkbox" id="student"><span>Student areas only<small>Several colleges, institutes or hostels within 1.5 km</small></span></label>
+      <p class="fine">Places from OpenStreetMap, which misses some.</p>
+    </div></details>
+    <details><summary>Location and roads<em id="s-loc"></em></summary><div class="in">
+      <div class="line"><label for="km">From the city centre</label><select id="km"><option value="0">Any distance</option><option value="5">Within 5 km</option><option value="10">Within 10 km</option><option value="15">Within 15 km</option><option value="20">Within 20 km</option></select></div>
+      <div class="line"><label for="newRoad">New road, any stage</label><select id="newRoad"><option value="0">Not needed</option><option value="1">Within 1 km</option><option value="3">Within 3 km</option><option value="5">Within 5 km</option></select></div>
       <p class="lg">How well is the place known?</p>
       <div id="loc"></div>
     </div></details>
@@ -52,7 +63,7 @@
     <div class="main">
       <p class="fine">Layers only draw on the map. They never hide a property.</p>
       <div class="seg" id="base"></div>
-      <div class="line"><label for="strength">Layer strength</label><input type="range" id="strength" min="20" max="100" value="65"></div>
+      <div class="line"><label for="strength">Layer strength</label><input type="range" id="strength" min="20" max="100" value="65"><button class="link" id="layers-off">Turn all off</button></div>
     </div>
     <div id="layers"></div>
   </div>
@@ -70,6 +81,7 @@
 </aside>
 
 <main id="map" aria-label="Map"></main>
+<div id="quick" class="quick" role="group" aria-label="Quick map layers"></div>
 <div id="legend" class="legend"></div>
 
 <section id="results" aria-label="Matching properties">
@@ -77,14 +89,15 @@
     <div class="seg" id="tabs"></div>
     <div class="row"><h2><span id="count">…</span> <span id="count-word">properties</span></h2><button class="link" id="reset" hidden>Clear all filters</button></div>
     <div class="applied" id="applied" aria-label="Filters in use"></div>
-    <div id="best-tools"><details id="rank"><summary><span id="s-prefs"></span><b>Change</b></summary>
+    <div class="row" id="tools"><select id="sort" aria-label="Sort results"></select><select id="group" aria-label="Group results"><option value="none">No groups</option><option value="src">Group: where listed</option><option value="loc">Group: location</option><option value="area">Group: area</option></select></div>
+    <details id="rank"><summary><span id="s-prefs"></span><b>Change</b></summary>
       <p class="fine">This only changes the order. To leave homes out, use the filters on the left.</p>
       <div id="prefs"></div>
       <div class="line"><label for="size">Homes to show</label><select id="size"><option>10</option><option>20</option><option>40</option></select><button class="link" id="prefs-reset">Reset</button></div>
       <p class="fine" id="best-note"></p>
-    </details></div>
-    <div class="row" id="tools"><select id="group" aria-label="Group results"><option value="src">Group: where listed</option><option value="loc">Group: location</option><option value="area">Group: area</option><option value="none">No groups</option></select><select id="sort" aria-label="Sort results"></select></div>
+    </details>
     <label class="tick" id="inview-row"><input type="checkbox" id="inview"><span>Only what the map shows now</span></label>
+    <div class="line" id="acres-row"><label for="acres">Fitting land of at least</label><select id="acres"><option value="10">10 acres</option><option value="25">25 acres</option><option value="50">50 acres</option><option value="100">100 acres</option><option value="250">250 acres</option></select></div>
     <div id="spot" hidden></div>
   </header>
   <div class="scroll" id="list"></div>
@@ -101,6 +114,13 @@
   <p class="bad" id="own-error" role="alert"></p>
   <div class="row"><button value="cancel" formnovalidate class="ghost">Cancel</button><button value="ok" class="solid">Add property</button></div>
 </form><datalist id="area-list"></datalist></dialog>
+<dialog id="pin"><form method="dialog">
+  <h2>Set the exact place</h2><p class="fine" id="pin-name"></p>
+  <label>Point from the seller or Google Maps<input name="at" placeholder="30.2385, 78.2089 or a full Google Maps link" autocomplete="off"></label>
+  <p class="fine">In Google Maps, right-click the place and copy the two numbers. Saved only in this browser.</p>
+  <p class="bad" id="pin-error" role="alert"></p>
+  <div class="row"><button value="cancel" formnovalidate class="ghost">Cancel</button><button value="clear" formnovalidate class="link">Remove my point</button><button value="ok" class="solid">Set the place</button></div>
+</form></dialog>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="/src/finder/app.js"></script>
 </body>

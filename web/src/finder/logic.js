@@ -1,4 +1,6 @@
 // What matches, how sure we are where it is, and how results are grouped. No page access here.
+import { NEAR, isStudentArea, lifeAt } from './life.js';
+import { USES, usesOf } from './plan.js';
 import { HOME_KINDS, gajOf, questions, casesNear } from '../homes.js';
 
 export const LOC = {
@@ -27,8 +29,12 @@ export const CHECKS = {
   green: { name: 'Forest, park or military land', src: 'OpenStreetMap', bad: (g) => g.green > 15 },
   steep: { name: 'Steep ground', src: 'Copernicus', bad: (g) => g.steep > 30 },
   plan: { name: 'Mostly not residential in the plan', src: 'MDDA', bad: (g) => g.home != null && g.home < 50 },
+  power: { name: 'High-voltage line within 300 m', src: 'OpenStreetMap', bad: (g) => g.near?.power <= 300 },
+  dirty: { name: 'Dump, quarry or industry within 500 m', src: 'OpenStreetMap', bad: (g) => Math.min(g.near?.waste ?? 1e9, g.near?.industry ?? 1e9) <= 500 },
+  jam: { name: 'Reported traffic jam within 400 m', src: 'traffic police, in the press', bad: (g, l) => l?.jam[0] <= 400 },
+  rail: { name: 'Railway line within 200 m', src: 'OpenStreetMap', bad: (g, l) => l?.rail <= 200 },
 };
-export const DEFAULTS = { mode: 'buy', kinds: [], bhk: [], min: null, max: null, minGaj: null, maxGaj: null, km: 0, loc: ['building', 'pin', 'named', 'area', 'none'], src: Object.keys(SOURCES), channelsOff: [], by: '', days: 0, setting: [], said: false, avoid: [], cases: false, odd: false, q: '' };
+export const DEFAULTS = { mode: 'buy', kinds: [], bhk: [], min: null, max: null, minGaj: null, maxGaj: null, km: 0, plan: [], newRoad: 0, near: [], nearKm: 3, student: false, loc: ['building', 'pin', 'named', 'area', 'none'], src: Object.keys(SOURCES), channelsOff: [], by: '', days: 0, setting: [], said: false, avoid: [], cases: false, odd: false, q: '' };
 
 /** Evidence for a view or setting: what the seller wrote, and what the ground suggests. */
 export function evidence(h) {
@@ -39,17 +45,20 @@ export function evidence(h) {
   }
   return out;
 }
-export const problems = (h) => (h.around ? Object.keys(CHECKS).filter((k) => CHECKS[k].bad(h.around)) : []);
+export const problems = (h) => (h.around ? Object.keys(CHECKS).filter((k) => CHECKS[k].bad(h.around, h.life)) : []);
 
 /** Facts worked out once per home, so filtering stays quick. */
-export function prepare(h, D, cases = []) {
+export function prepare(h, D, cases = [], life = null) {
   h.around = h.g ? D.places[h.g] : null;
+  if (life && h.lat && !h.wide) { const k = `${h.lat},${h.lng}`; h.life = (life.seen ||= {})[k] ||= lifeAt(life, h.lat, h.lng); }
+  h.uses = usesOf(h);
   h.ev = evidence(h);
   h.prob = problems(h);
   const m = h.deal === 'buy' && h.area && D.plot_rates[h.area.split(', ')[0]];
-  // too few plots, or a road many km long, give no fair idea of the usual rate
-  h.usual = m && m[0] >= 8 && !D.wide?.includes(h.area.split(', ')[0]) ? m[1] : null;
+  // too few different offers, or a road many km long, give no fair idea of the usual rate
+  h.usual = m && m[0] >= 6 && !D.wide?.includes(h.area.split(', ')[0]) ? m[1] : null;
   h.ask = questions(h, h.usual);
+  if (h.bulk) h.ask.push(`${h.bulk} plots here are advertised at this same rate, probably by one dealer. Ask if this exact plot exists and is still free.`);
   const cr = h.kind === 'plot' && h.deal === 'buy' && h.rate && h.area && D.circle[h.area.split(', ')[0]];
   if (cr && h.rate < cr[0] * 0.9) h.ask.unshift(`The rate is below the government’s lowest circle rate here (₹${cr[0].toLocaleString('en-IN')} a gaj). Is the plot really in ${h.area.split(', ')[0]}?`);
   h.cases = h.lat && !h.wide ? casesNear(cases, h.lat, h.lng).length : 0;
@@ -64,6 +73,10 @@ const TESTS = {
   price: (h, c) => (!c.min && !c.max) || (!!h.price && (!c.min || h.price >= c.min) && (!c.max || h.price <= c.max)),
   size: (h, c) => { if (!c.minGaj && !c.maxGaj) return true; const g = gajOf(h); return !!g && (!c.minGaj || g >= c.minGaj) && (!c.maxGaj || g <= c.maxGaj); },
   km: (h, c) => !c.km || (h.km != null && h.km <= c.km),
+  plan: (h, c) => !c.plan.length || c.plan.some((k) => h.uses.includes(k)),
+  newRoad: (h, c) => !c.newRoad || Math.min(h.around?.near?.building ?? 1e9, h.around?.near?.planned ?? 1e9) <= c.newRoad * 1000,
+  near: (h, c) => c.near.every((k) => h.life?.near[k]?.[0] <= c.nearKm * 1000),
+  student: (h, c) => !c.student || isStudentArea(h.life),
   loc: (h, c) => c.loc.includes(h.loc),
   src: (h, c) => [h.src, ...Object.keys(h.also || {})].some((s) => c.src.includes(s)),
   channel: (h, c) => h.src !== 'yt' || !c.channelsOff.includes(h.dealer),
@@ -87,6 +100,10 @@ export function inUse(c, money = String) {
   if (c.min || c.max) put(span(c.min, c.max, money), { min: null, max: null });
   if (c.minGaj || c.maxGaj) put(span(c.minGaj, c.maxGaj, String, ' gaj'), { minGaj: null, maxGaj: null });
   if (c.bhk.length) put(`${[...c.bhk].sort().map((b) => (b === 5 ? '5+' : b)).join(', ')} BHK`, { bhk: [] });
+  for (const k of c.plan) put(`Plan: ${(USES[k]?.name || 'no plan data').toLowerCase()}`, { plan: c.plan.filter((x) => x !== k) });
+  if (c.newRoad) put(`New road within ${c.newRoad} km`, { newRoad: 0 });
+  for (const k of c.near) put(`${NEAR[k]} within ${c.nearKm} km`, { near: c.near.filter((x) => x !== k) });
+  if (c.student) put('Student area', { student: false });
   if (c.km) put(`Within ${c.km} km`, { km: 0 });
   if (c.loc.length < D.loc.length) put(c.loc.length === 1 ? LOC[c.loc[0]].short : `${c.loc.length} of ${D.loc.length} location types`, { loc: D.loc });
   for (const k of c.setting) put(`${SETTINGS[k].name}${c.said ? ', seller says so' : ''}`, { setting: c.setting.filter((x) => x !== k) });
@@ -101,12 +118,13 @@ export function inUse(c, money = String) {
 
 /** Matching homes, plus for each choice how many homes it would show if ticked. */
 export function search(items, c, hidden = new Set(), now = Date.now()) {
-  const list = [], n = { kinds: {}, loc: {}, src: {}, setting: {}, avoid: {}, channel: {} }, add = (o, k) => (o[k] = (o[k] || 0) + 1);
+  const list = [], n = { kinds: {}, plan: {}, loc: {}, src: {}, setting: {}, avoid: {}, channel: {} }, add = (o, k) => (o[k] = (o[k] || 0) + 1);
   for (const h of items) {
     if (hidden.has(h.id)) continue;
     const f = fails(h, c, now), only = (k) => !f.length || (f.length === 1 && f[0] === k);
     if (!f.length) list.push(h);
     if (f.every((k) => k === 'kinds')) add(n.kinds, h.kind);
+    if (only('plan')) for (const u of h.uses) add(n.plan, u);
     if (only('loc')) add(n.loc, h.loc);
     if (only('src')) for (const s of [h.src, ...Object.keys(h.also || {})]) add(n.src, s);
     if (only('setting')) for (const e of h.ev) if (e.said || !c.said) add(n.setting, e.k);
@@ -177,6 +195,10 @@ export const PRIORITIES = {
   city: { name: 'Close to the city', test: (h) => (h.km == null ? null : [1 - ramp(h.km, 4, 20), `${h.km} km from the centre`]) },
   away: { name: 'Away from the city', test: (h) => (h.km == null ? null : [ramp(h.km, 7, 16), `${h.km} km from the centre`]) },
   cool: { name: 'Higher and cooler', test: (h) => (h.around ? [ramp(h.around.elev, 650, 1000), `${h.around.elev.toLocaleString('en-IN')} m high`] : null) },
+  daily: { name: 'Daily needs nearby', test: (h) => { if (!h.life) return null; const d = (k) => h.life.near[k]?.[0] ?? 1e9; return [(1 - ramp(d('market'), 700, 5000) + 1 - ramp(d('hospital'), 1000, 6000) + 1 - ramp(d('school'), 700, 4000)) / 3, `Market ${d('market') < 1e9 ? `${(d('market') / 1000).toFixed(1)} km` : 'not on the map'}, hospital ${(d('hospital') / 1000).toFixed(1)} km, school ${(d('school') / 1000).toFixed(1)} km`]; } },
+  rent: { name: 'Rent for the price', test: (h) => (h.rent ? [ramp(h.rent.pct, 1.5, 4), `Similar homes rent for ${h.rent.pct}% of the price a year`] : null) },
+  student: { name: 'Student area', test: (h) => (h.life ? [Math.min(1, h.life.student / 8), isStudentArea(h.life) ? 'In a student area' : 'Not a student area'] : null) },
+  newRoad: { name: 'New road nearby', test: (h) => { const n = h.around?.near; if (!n) return null; const b = 1 - ramp(n.building, 500, 4000), p = 0.6 * (1 - ramp(n.planned, 500, 4000)); return b >= p ? [b, `Road being built ${(n.building / 1000).toFixed(1)} km away`] : [p, `Road waiting or disputed ${(n.planned / 1000).toFixed(1)} km away`]; } },
   owner: { name: 'Direct from owner', test: (h) => (h.by ? [h.by === 'owner' ? 1 : 0, h.by === 'owner' ? 'Owner is selling' : `Seller is ${h.by === 'agent' || h.by === 'you' ? `${h.by === 'agent' ? 'an agent' : 'not recorded'}` : `a ${h.by}`}`] : null) },
   fresh: { name: 'Posted recently', test: (h, now) => { if (!h.date) return null; const d = Math.max(0, Math.round((now - new Date(h.date)) / 864e5)); return [1 - ramp(d, 15, 60), d < 2 ? 'Posted in the last two days' : `Posted ${d} days ago`]; } },
 };

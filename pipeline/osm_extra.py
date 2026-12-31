@@ -5,6 +5,8 @@
 import json, urllib.parse, urllib.request
 from pathlib import Path
 
+import upcoming
+
 HERE = Path(__file__).parent
 BOX = "30.03,77.68,30.6,78.4"
 KINDS = {
@@ -20,6 +22,7 @@ KINDS = {
 
 def kind_of(t):
     if t.get("power") == "line": return "power"
+    if t.get("power") == "substation": return "substation"
     if t.get("landuse") in ("landfill", "quarry") or t.get("amenity") == "waste_transfer_station": return "waste"
     if t.get("landuse") == "industrial": return "industry"
     if t.get("amenity") == "hospital": return "hospital"
@@ -35,7 +38,8 @@ def main():
         r = urllib.request.Request("https://overpass-api.de/api/interpreter", data=urllib.parse.urlencode({"data": q}).encode(), headers={"User-Agent": "flat-finder-layers/1.0"})
         f.write_bytes(urllib.request.urlopen(r, timeout=50).read())
     out, n = [], {}
-    for e in json.loads(f.read_text(encoding="utf-8"))["elements"]:
+    subs = [e for e in upcoming.osm("power") if e["tags"].get("power") == "substation"]
+    for e in json.loads(f.read_text(encoding="utf-8"))["elements"] + subs:
         t = e.get("tags", {})
         k = kind_of(t)
         ring = [[round(p["lon"], 5), round(p["lat"], 5)] for p in e.get("geometry") or []]
@@ -51,6 +55,7 @@ def main():
             g = {"type": "Point", "coordinates": [round(v, 5) for v in at]}
         p = {"kind": k, "name": t.get("name:en") or t.get("name") or ""}
         if k == "power" and t.get("voltage"): p["name"] = f"{int(t['voltage'].split(';')[0]) // 1000} kV line" if t["voltage"].split(";")[0].isdigit() else ""
+        if k == "substation": p["name"] = p["name"] or (f"{t['voltage'].split(';')[0][:-3]} kV substation" if t.get("voltage") else "Substation")
         if k == "waste": p["name"] = p["name"] or {"quarry": "Quarry", "landfill": "Landfill"}.get(t.get("landuse"), "Waste station")
         out.append({"type": "Feature", "properties": p, "geometry": g})
         n[k] = n.get(k, 0) + 1

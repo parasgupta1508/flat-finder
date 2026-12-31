@@ -1,0 +1,18 @@
+{
+  "source": ["Dehradun traffic police chief, quoted by Pioneer Edge, 2026", "https://pioneeredge.in/poor-civic-discipline-worsening-doons-traffic-say-residents-and-officials/"],
+  "note": "Points from OpenStreetMap and Photon. MKP Chowk and Doon Hospital Chowk are also named, but no map point was found for them.",
+  "jams": [
+    {"name": "Rispana Bridge, towards Vidhan Sabha", "at": [30.2961, 78.0562]},
+    {"name": "Transport Nagar", "at": [30.2878, 77.9937]},
+    {"name": "Clock Tower to Darshan Lal Chowk", "at": [30.3243, 78.0419], "to": [30.3228, 78.0426]},
+    {"name": "ISBT to Kargi Chowk", "at": [30.2888, 77.9967], "to": [30.2884, 78.0239]},
+    {"name": "Ballupur Chowk to Kishan Nagar Chowk", "at": [30.3333, 78.0107], "to": [30.3335, 78.0265]},
+    {"name": "Premnagar", "at": [30.3352, 77.9640]},
+    {"name": "Dilaram Chowk", "at": [30.3359, 78.0549]},
+    {"name": "Gandhi Road, Prince Chowk side", "at": [30.3158, 78.0376]},
+    {"name": "Railway station", "at": [30.3125, 78.0335]},
+    {"name": "Jogiwala Chowk", "at": [30.2859, 78.0656]},
+    {"name": "Nanda Ki Chowki", "at": [30.3437, 77.9532]},
+    {"name": "Garhi Cantt Chowk", "at": [30.3518, 78.0293]}
+  ]
+}
