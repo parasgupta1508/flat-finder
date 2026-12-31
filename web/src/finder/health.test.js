@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUYERS, health } from './health.js';
-import { buildSocieties, cleanContacts, dealersNear, socKey, NO_FACETS, passes } from './society.js';
+import { buildSocieties, cleanContacts, dealersNear, socKey, NO_FACETS, passes, sortDealers } from './society.js';
 
 const life = { near: { market: [500, 'M'], bank: [500], clinic: [400], hospital: [900, 'H'], school: [500], university: [1200] }, student: 0, food: 20, jam: [5000, 'J'], rail: 5000 };
 const good = { here: 'home', low: 0, green: 0, steep: 0, hills: 10, river: 900, near: { road: 200, power: 3000, waste: 9000, industry: 5000 }, life, km: 4, cases: 0 };
@@ -50,4 +50,11 @@ describe('societies', () => {
     const c = cleanContacts({ kind: 'dpf-contacts', phones: { A: ['9000000001', 'javascript:1'], B: ['12'] }, video: { y1: '<b>' }, offices: [{ name: 'N', phone: '1' }] });
     expect(c.phones).toEqual({ A: ['9000000001'] }); expect(c.video).toEqual({}); expect(c.offices[0].phone).toBeNull();
   });
+});
+
+describe('sortDealers', () => {
+  const rows = [{ name: 'B', n: 2, here: 0, date: '2026-12-01', pts: [[30.4, 78]] }, { name: 'A', n: 9, here: 0, date: '2026-11-20', pts: [] }, { name: 'C', n: 1, here: 0, date: '2026-12-30', pts: [[30.5, 78], [30.31, 78]] }];
+  const names = (by, at) => sortDealers(rows, by, at).map((d) => d.name).join('');
+  it('sorts by properties, date and name', () => { expect(names('n')).toBe('ABC'); expect(names('new')).toBe('CBA'); expect(names('az')).toBe('ABC'); });
+  it('uses the closest property, and puts unknown places last', () => { expect(names('me', [30.3, 78])).toBe('CBA'); expect(sortDealers(rows, 'me', [30.3, 78])[0].km).toBeCloseTo(1.1, 1); });
 });

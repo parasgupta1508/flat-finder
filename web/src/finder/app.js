@@ -7,7 +7,7 @@ import { HOME_KINDS, STATUS, casePlaces, casesNear, decodeLand, homeTitle, looku
 import { CHECKS, DEFAULTS, GROUPS, inUse, LOC, PREFS, PRIORITIES, SETTINGS, SORTS, SOURCES, grouped, ownFind, prepare, ring, search, shortlist, spots, cleanFind, APPROVAL, approvalOf, cameBy, FROM, suggest } from './logic.js';
 import { NEAR, lifeAt, quality } from './life.js';
 import { BUYERS, health, gradeColor } from './health.js';
-import { ENTRY, HOW, FACETS, NO_FACETS, TYPE, buildSocieties, cleanContacts, dealersNear, passes, picked } from './society.js';
+import { ENTRY, HOW, FACETS, NO_FACETS, TYPE, buildSocieties, cleanContacts, dealersNear, passes, picked, sortDealers } from './society.js';
 import { PURPOSES, USES, addRents, far, inside, kmApart, landIn, paintUses, shapes, squares, targets, useAt, NO, YES } from './plan.js';
 import { ALL, LAYERS, addLayer, dropLayer, point, priceColor, setStrength } from './layers.js';
 
@@ -267,20 +267,51 @@ function contactBox(h) {
 /** Who sells around a point: dealers with adverts there, then agents registered there. */
 function dealersBox(lat, lng, km = 2.5) {
   const l = dealersNear(items, lat, lng, km).slice(0, 5), o = (book?.offices || []).filter((x) => x.lat && x.kind === 'rera' && x.phone && kmApart(x.lat, x.lng, lat, lng) <= km).slice(0, 4);
-  return `<h3>Dealers active around here</h3>${l.length || o.length ? `${l.map((d) => `<div class="who"><b>${esc(d.name)}</b> <small>${pl(d.n, 'advert')} within ${km} km · YouTube</small><div class="call">${callBtns(book?.phones[d.name]?.[0])}<button class="ghost" data-dealer="${esc(d.name)}">See adverts</button></div></div>`).join('')}${o.map((x) => `<div class="who"><b>${esc(x.name)}</b> <small>RERA agent${x.year ? `, registered ${x.year}` : ''} · ${esc(x.near)}</small><div class="call">${callBtns(x.phone)}</div></div>`).join('')}${needBook()}` : '<p class="fine">No dealer in our list has an advert this close.</p>'}`;
+  return `<h3>Dealers within ${km} km</h3>${l.length || o.length ? `${l.map((d) => dealerRow(d.name, propBtn(d.name, d.n), book?.phones[d.name]?.[0], link(dealers.find((x) => x.name === d.name)?.url || '', 'Channel'))).join('')}${o.map((x) => dealerRow(x.name, `<small>RERA${x.year ? ` ${x.year}` : ''}</small>`, x.phone, officeLink(x))).join('')}${needBook()}` : '<p class="fine">No dealer in our list has a property this close.</p>'}`;
 }
 function dealerActs(el, lat, lng, km = 2.5) { el.querySelectorAll('[data-dealer]').forEach((b) => (b.onclick = () => { const d = dealersNear(items, lat, lng, km).find((x) => x.name === b.dataset.dealer); showIds(d.ids.map((i) => byId.get(i)), `${d.name} around here`); })); }
+const WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.6-1.2A9 9 0 1 0 12 3z"/><path d="M9 8.2c-.7.6-.8 1.7.2 3.2s2.6 2.8 4 3.3c1 .3 1.9-.1 2.2-1l-1.9-1.2-1 .8c-1-.5-1.8-1.300-2.2-2.2l.8-.9z"/></svg>';
+const TEL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h3l1.5 4.5L8.500 9a12 12 0 0 0 6.5 6.5l1.5-2L21 15v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/></svg>';
+// One compact row, the same everywhere: name, a short right side, then number, WhatsApp and one more link.
+const dealerRow = (name, right, p, more, note = '') => `<div class="dl"><div><b title="${esc(name)}">${esc(name)}</b>${right}</div><div>${p ? `<a class="tel" href="tel:+91${esc(p)}" aria-label="Call ${esc(name)}">${TEL}${esc(p.slice(0, 5))} ${esc(p.slice(5))}</a><a class="wa" href="https://wa.me/91${esc(p)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(name)}">${WA}<span>WhatsApp</span></a>` : '<small>No number</small>'}${more}${note ? `<small class="km">${note}</small>` : ''}</div></div>`;
+const propBtn = (name, n) => `<button data-dealer="${esc(name)}">${n} ${n === 1 ? 'property' : 'properties'}</button>`;
+const officeLink = (d) => link(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${d.name} property dealer ${d.address}`)}`, 'Office');
+let dealSort = 'n', dealArea = '', dealMe = null;   // where you are is kept in memory only
+const dealAt = () => (dealSort === 'me' ? dealMe : dealSort === 'area' && areaAt[dealArea] ? [areaAt[dealArea].lat, areaAt[dealArea].lng] : null);
+function pickDealSort(v) {
+  dealAll = false;
+  if (v !== 'me') { dealSort = v; return drawDealers(); }
+  const no = (t) => { toast(t); drawDealers(); };
+  if (!navigator.geolocation) return no('This browser cannot give a location. Choose “Near an area”.');
+  toast('Finding your location…');
+  navigator.geolocation.getCurrentPosition(({ coords: p }) => { dealMe = [p.latitude, p.longitude]; dealSort = 'me'; $('toast').hidden = true; drawDealers(); },
+    (e) => no(e.code === 1 ? 'Location is blocked. Allow it for this site, or choose “Near an area”.' : 'Could not find you. Choose “Near an area”.'), { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+}
 function drawDealers() {
-  const q = $('deal-q').value.trim().toLowerCase(), O = book?.offices || [], R = O.filter((x) => x.kind === 'rera');
-  buttons($('deal-kind'), [['sell', `With adverts <small>${dealers.length}</small>`], ['rera', `RERA agents <small>${R.length || '–'}</small>`]], (v) => dealKind === v, (v) => { dealKind = v; dealAll = false; drawDealers(); });
+  const q = $('deal-q').value.trim().toLowerCase(), sell = dealKind === 'sell', R = (book?.offices || []).filter((x) => x.kind === 'rera'), own = new Map();
+  for (const h of items) if (h.dealer) own.set(h.dealer, [...(own.get(h.dealer) || []), h]);
+  buttons($('deal-kind'), [['sell', `With properties <small>${dealers.length}</small>`], ['rera', `RERA agents <small>${R.length || '–'}</small>`]], (v) => dealKind === v, (v) => { dealKind = v; dealAll = false; drawDealers(); });
   $('deal-load').innerHTML = needBook(); $('deal-sw').hidden = !book;
-  const l = dealKind === 'sell' ? dealers.filter((d) => !q || `${d.name} ${d.areas.map(([a]) => a).join(' ')}`.toLowerCase().includes(q)).map((d) => ({ ...d, here: q ? d.areas.find(([a]) => a.toLowerCase().includes(q))?.[1] || 0 : 0 })).sort((a, b) => b.here - a.here || b.n - a.n) : R.filter((x) => !q || `${x.name} ${x.address} ${x.near}`.toLowerCase().includes(q)).sort((a, b) => (b.year || 0) - (a.year || 0)), n = dealAll ? l.length : 30;
-  $('deal-list').className = 'pad-list';
-  $('deal-list').innerHTML = l.slice(0, n).map((d) => (dealKind === 'sell'
-    ? `<div class="who"><b>${esc(d.name)}</b> <small>${pl(d.n, 'advert')}, latest ${day(d.date)}</small><p class="fine">${esc(d.areas.slice(0, 4).map(([a, k]) => `${a} (${k})`).join(', ') || 'No area named')}</p><div class="call">${callBtns(book?.phones[d.name]?.[0])}<button class="ghost" data-dealer="${esc(d.name)}">See adverts</button>${link(d.url, 'Channel')}</div></div>`
-    : `<div class="who"><b>${esc(d.name)}</b> <small>${d.firm ? 'Firm' : 'Person'}${d.year ? `, registered ${d.year}` : ''}</small><p class="fine">${esc(d.address)}${d.year && d.year < new Date().getFullYear() - 4 ? '<br>Registration lasts five years: ask if it was renewed.' : ''}</p><div class="call">${callBtns(d.phone)}${link(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${d.name} property dealer ${d.address}`)}`, 'Find office')}</div></div>`)).join('') + (l.length > n ? `<p class="pad"><button class="ghost" id="deal-more">Show all ${l.length}</button></p>` : '') + (l.length ? '' : `<p class="fine foot">${dealKind === 'rera' && !book ? 'This list needs your contacts file.' : 'Nobody matches.'}</p>`);
+  const by = !sell && dealSort === 'n' ? 'new' : dealSort;
+  $('deal-sort').innerHTML = [...(sell ? [['n', 'Most properties']] : []), ['me', 'Near me'], ['area', 'Near an area'], ['new', sell ? 'Latest property' : 'Newest registered'], ['az', 'Name, A to Z']].map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+  $('deal-sort').value = by; $('deal-sort').onchange = (e) => pickDealSort(e.target.value);
+  $('deal-area').hidden = by !== 'area';
+  if (by === 'area') {
+    const names = Object.entries(areaAt).filter(([, a]) => a.lat && !a.wide).map(([k]) => k).sort((a, b) => a.localeCompare(b));
+    $('deal-area').innerHTML = '<option value="">Choose an area</option>' + names.map((a) => `<option>${esc(a)}</option>`).join('');
+    $('deal-area').value = dealArea; $('deal-area').onchange = (e) => { dealArea = e.target.value; dealAll = false; drawDealers(); };
+  }
+  const rows = sell
+    ? dealers.filter((d) => !q || `${d.name} ${d.areas.map(([a]) => a).join(' ')}`.toLowerCase().includes(q)).map((d) => { const hs = own.get(d.name) || []; return { ...d, n: hs.length, here: q ? d.areas.find(([a]) => a.toLowerCase().includes(q))?.[1] || 0 : 0, pts: hs.filter((h) => h.lat && !h.wide).map((h) => [h.lat, h.lng]) }; })
+    : R.filter((x) => !q || `${x.name} ${x.address} ${x.near}`.toLowerCase().includes(q)).map((x) => ({ ...x, n: 0, here: 0, date: x.year, pts: x.lat ? [[x.lat, x.lng]] : [] }));
+  const at = dealAt(), l = sortDealers(rows, by, at), n = dealAll ? l.length : 30, away = (d) => (!at || d.km == null ? '' : d.km < 1 ? '&lt;1 km' : `${Math.round(d.km)} km`);
+  $('deal-note').textContent = !sell ? 'A registration lasts five years. Ask older agents if they renewed it.' : at ? 'Distance is to the dealer’s closest property. When equal, the one with more properties within 3 km comes first.' : '';
+  $('deal-list').className = at ? 'pad-list near' : 'pad-list';
+  $('deal-list').innerHTML = l.slice(0, n).map((d) => (sell
+    ? dealerRow(d.name, d.n ? propBtn(d.name, d.n) : '', book?.phones[d.name]?.[0], link(d.url, 'Channel'), away(d))
+    : dealerRow(d.name, d.year ? `<small>RERA ${d.year}</small>` : '', d.phone, officeLink(d), away(d)))).join('') + (l.length > n ? `<p class="pad"><button class="ghost" id="deal-more">Show all ${l.length}</button></p>` : '') + (l.length ? '' : `<p class="fine foot">${!sell && !book ? 'This list needs your contacts file.' : 'Nobody matches.'}</p>`);
   if ($('deal-more')) $('deal-more').onclick = () => { dealAll = true; drawDealers(); };
-  $('deal-list').querySelectorAll('[data-dealer]').forEach((b) => (b.onclick = () => showIds(items.filter((h) => h.dealer === b.dataset.dealer), b.dataset.dealer)));
+  $('deal-list').querySelectorAll('[data-dealer]').forEach((b) => (b.onclick = () => showIds(own.get(b.dataset.dealer), b.dataset.dealer)));
 }
 function openDealer(name) { dealKind = 'sell'; $('deal-q').value = name; openLeft('dealers'); if (!phone()) showIds(items.filter((h) => h.dealer === name), name); }
 function setBook(b) { book = b; if (ready && on.includes('agents')) { dropLayer(map, ALL.find((l) => l.id === 'agents')); putLayer(ALL.find((l) => l.id === 'agents')); } if (left === 'dealers') drawDealers(); if (openId) show(openId, false); else if (area && !$('detail').hidden) showArea(area, null); }

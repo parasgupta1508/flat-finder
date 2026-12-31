@@ -51,3 +51,13 @@ export function cleanContacts(d) {
   return { made: str(d.made, 10), phones: Object.fromEntries(Object.entries(d.phones || {}).map(([k, v]) => [k, (Array.isArray(v) ? v : []).filter(ok)]).filter(([, v]) => v.length)), video: Object.fromEntries(Object.entries(d.video || {}).filter(([, v]) => ok(v))),
     offices: (Array.isArray(d.offices) ? d.offices : []).filter((o) => o && typeof o.name === 'string').map((o) => ({ name: str(o.name, 80), kind: o.kind === 'yt' ? 'yt' : 'rera', firm: !!o.firm, address: str(o.address, 200), reg: str(o.reg, 40), year: +o.year || null, near: str(o.near, 60), phone: ok(o.phone) ? o.phone : null, ...(Number.isFinite(o.lat) && Number.isFinite(o.lng) ? { lat: o.lat, lng: o.lng } : {}) })) };
 }
+
+// Rows for the dealers panel. at = [lat, lng] or null; a row's distance is to its closest pinned property, or to its office, in whole km because most pins are area centres.
+export function sortDealers(rows, by, at) {
+  const l = rows.map((d) => { const k = at ? d.pts.map(([a, b]) => kmApart(at[0], at[1], a, b)) : []; return { ...d, km: k.length ? Math.min(...k) : null, close: k.filter((x) => x <= 3).length }; }), step = (d) => (d.km < 1 ? 0 : Math.round(d.km));
+  const az = (a, b) => a.name.localeCompare(b.name), n = (a, b) => b.here - a.here || b.n - a.n;
+  if (by === 'az') return l.sort(az);
+  if (by === 'new') return l.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || n(a, b) || az(a, b));
+  if (at) return l.sort((a, b) => (a.km == null) - (b.km == null) || step(a) - step(b) || b.close - a.close || n(a, b));
+  return l.sort((a, b) => n(a, b) || az(a, b));
+}
