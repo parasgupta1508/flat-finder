@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approvalOf, cameBy, cleanFind, DEFAULTS, evidence, fails, grouped, inUse, ownFind, prepare, ring, search, shortlist, spots, suggest } from './logic.js';
+import { townOf, approvalOf, cameBy, cleanFind, DEFAULTS, evidence, fails, grouped, inUse, ownFind, prepare, ring, search, shortlist, spots, suggest } from './logic.js';
 
 const D = { places: { a: { elev: 950, steep: 2, low: 40, green: 0, river: 200, trees: 900, slope: 2, hills: 9, over: 10 } }, plot_rates: {}, circle: {} };
 const home = (o) => prepare({ id: 'x', src: 'mb', kind: 'plot', deal: 'buy', loc: 'area', lat: 30.3, lng: 78, price: 2e6, plot: 900, area: 'Thano', date: '2026-12-20', ...o }, D);
@@ -134,7 +134,7 @@ describe('one place for each choice', () => {
     expect(inUse(DEFAULTS)).toEqual([]);
     const c = { ...DEFAULTS, q: 'thano', kinds: ['plot'], min: 3e6, minGaj: 100, maxGaj: 200, bhk: [5, 3], km: 10, loc: ['pin'], setting: ['river'], avoid: ['low'], cases: true, odd: true, by: 'owner', days: 7, plan: ['home'], newRoad: 3, near: ['mall'], nearKm: 3, student: true, src: ['mb'], channelsOff: ['A'] };
     const used = inUse(c);
-    expect(used.map((x) => x.label)).toEqual(['“thano”', 'Plot', 'From 3000000', '100 to 200 gaj', '3, 5+ BHK', 'Plan: homes allowed', 'New road within 3 km', 'Mall within 3 km', 'Student area', 'Within 10 km', 'Seller’s pin', 'River', 'No low ground by a river', 'No illegal plotting nearby', 'No odd prices', 'Seller: owner', 'Last 7 days', 'Some websites or channels off']);
+    expect(used.map((x) => x.label)).toEqual(['“thano”', 'Plot', 'From 3000000', '100 to 200 gaj', '3, 5+ BHK', 'Plan: homes allowed', 'New road within 3 km', 'Mall within 3 km', 'Student area', 'Within 10 km of Dehradun', 'Seller’s pin', 'River', 'No low ground by a river', 'No illegal plotting nearby', 'No odd prices', 'Seller: owner', 'Last 7 days', 'Some websites or channels off']);
     expect(used.reduce((a, x) => ({ ...a, ...x.patch }), c)).toEqual(DEFAULTS);
   });
   it('filters by plan use, new road and everyday places, and drops homes nobody can place', () => {
@@ -161,5 +161,10 @@ describe('approval, source and search box', () => {
     const ix = [{ t: 'New Thano Road', n: 90 }, { t: 'Thano', n: 5 }, { t: 'Raipur', n: 9 }];
     expect(suggest(ix, 'tha').map((x) => x.t)).toEqual(['Thano', 'New Thano Road']);
     expect(suggest(ix, 't')).toEqual([]);
+  });
+  it('knows the town of a home and filters by it', () => {
+    expect([{ city: 'Haridwar' }, { city: 'Narendra Nagar' }, { city: 'Dehradun', lat: 30.1, lng: 78.28 }, { area: 'Mussoorie Road', lat: 30.38, lng: 78.07 }, { area: 'Mussoorie' }].map(townOf)).toEqual(['haridwar', 'narendranagar', 'rishikesh', 'dehradun', 'mussoorie']);
+    expect(miss(home(), { town: 'haridwar' })).toEqual(['town']);
+    expect(inUse({ ...DEFAULTS, town: 'haridwar' }).map((x) => x.label)).toEqual(['Haridwar']);
   });
 });

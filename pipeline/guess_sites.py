@@ -35,6 +35,7 @@ if __name__ == "__main__":
     F = HERE / "cache/guess_sites.json"; old = {r["site"]: r for r in json.loads(F.read_text(encoding="utf-8"))} if F.exists() else {}
     with ThreadPoolExecutor(32) as ex: R = list(ex.map(lambda h: old.get("https://" + h) or fs.read("https://" + h), up))
     for r in R: r["name"] = C[r["site"][8:]]
+    now = {r["site"] for r in R}; R += [r for r in old.values() if r["site"] not in now]   # a firm whose number came from here has a phone now, so it is not asked again: keep what we found
     F.write_text(json.dumps(R, ensure_ascii=False, indent=1), encoding="utf-8")
     ok = [r for r in R if "err" not in r and r["dehradun"] >= 3]
     print(len(ok), "speak of Dehradun,", sum(bool(r["tel"] or r["text"]) for r in ok), "with phone", round(time.time() - t0), "s")

@@ -28,6 +28,11 @@ def place(t):
     t = f" {norm(t)} "
     return next((SPOTS[k] for k in NAMES if f" {k} " in t), None)
 
+SOUTH = sorted(((norm(n), p["name"], *p["at"]) for p in rd(HERE.parent / "data/outer-places.json")["places"] if p["town"] in ("Haridwar", "Roorkee") for n in [p["name"], *p["also"]]), key=lambda x: -len(x[0]))
+def office(ad):
+    """An address in Haridwar district is never put on a Dehradun colony of the same name."""
+    return next(((n, a, b) for k, n, a, b in SOUTH if f" {k} " in f" {norm(ad)} "), None) if re.search(r"(?i)haridwar|hardwar|roorkee", re.sub(r"(?i)(haridwar|hardwar)[ -]*(road|rd|bypass|by ?pass)", "", ad)) else place(ad)
+
 # a RERA number ("UKREP09250000813") can look like a phone number: never offer one to call
 regs = "|".join(re.findall(r"UK ?RE[PA][\s:/-]*\d[\d -]{6,}", " ".join(d.get("description", "") + " " + d.get("title", "") for d in D.values()), re.I) + [r["rera"] for r in rd(WEB / "gov/approved.json")["rows"] if r.get("rera")]); regs = re.sub(r"[^\d|]", "", regs)
 bad = {x for p in P for x in p["phones"] if x in regs}; print("not phones but RERA numbers:", len(bad))
@@ -52,8 +57,8 @@ pub.sort(key=lambda x: -x["n"])
 t = RERA.read_text(encoding="utf-8", errors="replace"); clean = lambda s: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s))).strip(" ,"); seen = set(); lost = 0
 for b in re.split(r'class="row defalter_result_list"', t)[1:]:
     nm = clean(re.search(r"Agent:\s*</span>(.*?)</h1>", b, re.S)[1]); ad = clean(re.search(r"<p>(.*?)</p>", b, re.S)[1]); reg = re.search(r"Reg No\. :\s*([\w/-]+)", b); td = [clean(x) for x in re.findall(r"<td\s*>(.*?)</td>", b, re.S)]
-    if not re.search(r"(?i)dehradun|rishikesh|vikas ?nagar|mussoorie|doiwala", ad) or (len(td) > 3 and td[3]): continue
-    parts = []; [parts.append(x.strip()) for x in ad.split(",") if x.strip() and x.strip().lower() not in [y.lower() for y in parts]]; ad = ", ".join(parts); s = place(ad); y = re.search(r"(20\d\d)$", td[0]) if td else None; ph = re.sub(r"\D", "", td[2])[-10:] if len(td) > 2 else ""
+    if not re.search(r"(?i)dehradun|rishikesh|vikas ?nagar|mussoorie|doiwala|haridwar|hardwar|roorkee|narendra ?nagar", ad) or (len(td) > 3 and td[3]): continue
+    parts = []; [parts.append(x.strip()) for x in ad.split(",") if x.strip() and x.strip().lower() not in [y.lower() for y in parts]]; ad = ", ".join(parts); s = office(ad); y = re.search(r"(20\d\d)$", td[0]) if td else None; ph = re.sub(r"\D", "", td[2])[-10:] if len(td) > 2 else ""
     if (nm.lower(), ph) in seen: continue
     seen.add((nm.lower(), ph)); lost += not s
     offices.append({"name": nm.title() if nm.isupper() or nm.islower() else nm, "kind": "rera", "firm": bool(len(td) > 1 and td[1].lower() != "individual"), "address": ad, "reg": reg and reg[1], "year": int(y[1]) if y else None, "phone": ph if re.fullmatch(r"[6-9]\d{9}", ph) else None, **({"near": s[0], "lat": s[1], "lng": s[2]} if s else {})})

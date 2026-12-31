@@ -32,7 +32,7 @@ def read(site):
         for p in pages:
             o["tel"] += nums(" ".join(urllib.parse.unquote(x) for x in re.findall(r'(?:tel:|wa\.me/|phone=)([^"\'&?]+)', p)))
             b = html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?s)<(script|style).*?</\1>", " ", p))); o["text"] += nums(b); o["email"] += re.findall(r"[\w.+-]+@[\w-]+\.[\w.]{2,}", b)
-        o["title"] = html.unescape((re.search(r"(?is)<title[^>]*>(.*?)</title>", t) or [0, ""])[1]).strip()[:120]; o["dehradun"] = len(re.findall(r"(?i)dehradun|doon\b|mussoorie|rishikesh", " ".join(pages))); o["url"] = base
+        o["title"] = html.unescape((re.search(r"(?is)<title[^>]*>(.*?)</title>", t) or [0, ""])[1]).strip()[:120]; o["dehradun"] = len(re.findall(r"(?i)dehradun|doon\b|mussoorie|rishikesh|haridwar|roorkee|narendra ?nagar", " ".join(pages))); o["url"] = base
     except Exception as e: o["err"] = f"{type(e).__name__} {str(e)[:50]}"
     for k in ("tel", "text", "email"): o[k] = [x for x, _ in collections.Counter(o[k]).most_common(5)]
     return o

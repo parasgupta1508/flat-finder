@@ -41,8 +41,18 @@ export function approvalOf(rows, says = '') {
 }
 /** The channel an advert came by. What you added yourself is yours, whatever site it links to. */
 export const FROM = { portal: 'Portals', yt: 'YouTube', mine: 'Added by me' };
+/** The towns of the map, each with where to look. */
+export const TOWNS = { dehradun: { name: 'Dehradun', at: [78.03, 30.32], zoom: 10.8 }, rishikesh: { name: 'Rishikesh', at: [78.28, 30.1], zoom: 12 }, haridwar: { name: 'Haridwar', at: [78.1, 29.94], zoom: 11.3 }, roorkee: { name: 'Roorkee', at: [77.91, 29.88], zoom: 11.5 }, mussoorie: { name: 'Mussoorie', at: [78.07, 30.455], zoom: 12.5 }, narendranagar: { name: 'Narendra Nagar', at: [78.29, 30.16], zoom: 13 } };
+/** Which of them a home belongs to: what the portal says, then its point. */
+export function townOf(h) {
+  const c = (h.city || '').toLowerCase().replace(/[^a-z]/g, ''), a = h.area || '';
+  if (c !== 'dehradun' && TOWNS[c]) return c;
+  if (h.lat && h.lat < 30.155 && h.lng > 78.2 || /rishikesh|tapovan(?! enclave)|muni ki reti/i.test(a)) return 'rishikesh';
+  if (h.lat && h.lat > 30.435 && h.lng > 77.98 && h.lng < 78.2 || /mussoorie(?! (road|diversion))/i.test(a)) return 'mussoorie';
+  return 'dehradun';
+}
 export const cameBy = (h) => (h.mine ? 'mine' : h.src === 'yt' ? 'yt' : 'portal');
-export const DEFAULTS = { appr: [], from: '', mode: 'buy', kinds: [], bhk: [], min: null, max: null, minGaj: null, maxGaj: null, km: 0, plan: [], newRoad: 0, near: [], nearKm: 3, student: false, loc: ['building', 'pin', 'named', 'area', 'none'], src: Object.keys(SOURCES), channelsOff: [], by: '', days: 0, setting: [], said: false, avoid: [], cases: false, odd: false, q: '' };
+export const DEFAULTS = { appr: [], from: '', mode: 'buy', kinds: [], bhk: [], min: null, max: null, minGaj: null, maxGaj: null, km: 0, plan: [], newRoad: 0, near: [], nearKm: 3, student: false, loc: ['building', 'pin', 'named', 'area', 'none'], src: Object.keys(SOURCES), channelsOff: [], by: '', days: 0, town: '', setting: [], said: false, avoid: [], cases: false, odd: false, q: '' };
 
 /** Evidence for a view or setting: what the seller wrote, and what the ground suggests. */
 export function evidence(h) {
@@ -62,6 +72,7 @@ export const problems = (h) => (h.around ? Object.keys(CHECKS).filter((k) => CHE
 export function prepare(h, D, cases = [], life = null) {
   h.around = h.g ? D.places[h.g] : null;
   if (life && h.lat && !h.wide) { const k = `${h.lat},${h.lng}`; h.life = (life.seen ||= {})[k] ||= lifeAt(life, h.lat, h.lng); }
+  h.town = townOf(h);
   h.uses = usesOf(h);
   h.ev = evidence(h);
   h.prob = problems(h);
@@ -85,6 +96,7 @@ const TESTS = {
   bhk: (h, c) => !c.bhk.length || (!['house', 'flat', 'floor'].includes(h.kind) && c.kinds.includes(h.kind)) || c.bhk.some((n) => (n === 5 ? h.bhk >= 5 : h.bhk === n)),
   price: (h, c) => (!c.min && !c.max) || (!!h.price && (!c.min || h.price >= c.min) && (!c.max || h.price <= c.max)),
   size: (h, c) => { if (!c.minGaj && !c.maxGaj) return true; const g = gajOf(h); return !!g && (!c.minGaj || g >= c.minGaj) && (!c.maxGaj || g <= c.maxGaj); },
+  town: (h, c) => !c.town || h.town === c.town,
   km: (h, c) => !c.km || (h.km != null && h.km <= c.km),
   plan: (h, c) => !c.plan.length || c.plan.some((k) => h.uses.includes(k)),
   newRoad: (h, c) => !c.newRoad || Math.min(h.around?.near?.building ?? 1e9, h.around?.near?.planned ?? 1e9) <= c.newRoad * 1000,
@@ -121,7 +133,8 @@ export function inUse(c, money = String) {
   for (const k of c.appr) put(APPROVAL[k].name, { appr: c.appr.filter((x) => x !== k) });
   if (c.from) put(`From: ${FROM[c.from].toLowerCase()}`, { from: '' });
   if (c.student) put('Student area', { student: false });
-  if (c.km) put(`Within ${c.km} km`, { km: 0 });
+  if (c.town) put(TOWNS[c.town].name, { town: '' });
+  if (c.km) put(`Within ${c.km} km of Dehradun`, { km: 0 });
   if (c.loc.length < D.loc.length) put(c.loc.length === 1 ? LOC[c.loc[0]].short : `${c.loc.length} of ${D.loc.length} location types`, { loc: D.loc });
   for (const k of c.setting) put(`${SETTINGS[k].name}${c.said ? ', seller says so' : ''}`, { setting: c.setting.filter((x) => x !== k) });
   for (const k of c.avoid) put(`No ${CHECKS[k].name.toLowerCase()}`, { avoid: c.avoid.filter((x) => x !== k) });

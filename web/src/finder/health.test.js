@@ -42,6 +42,11 @@ describe('societies', () => {
     const S = [{ name: 'A', mdda: 1, entry: 'closed', type: 'plots' }, { name: 'B', rera: 1, entry: 'one', type: 'flats' }, { name: 'C', mdda: 1, entry: 'unknown', type: 'plots', also: ['ATS Glenvale'] }].map((s) => ({ ids: [], aps: [], ...s })), get = (f) => S.filter((s) => passes(s, { ...NO_FACETS, ...f })).map((s) => s.name).join('');
     expect(get({})).toBe('ABC'); expect(get({ ok: ['mdda'] })).toBe('AC'); expect(get({ ok: ['mdda'], gate: ['closed', 'likely'] })).toBe('A'); expect(get({ ok: ['mdda', 'rera'], gate: ['closed', 'likely'] })).toBe('AB'); expect(get({ q: 'glenvale ats' })).toBe('C');
   });
+  it('keeps colonies of the same name in Haridwar and Dehradun apart', () => {
+    const items = [{ id: 'a', society: 'Krishna Enclave' }, { id: 'b', society: 'Krishna Enclave', dist: 'Haridwar' }, { id: 'c', society: 'Shiv Vihar', dist: 'Haridwar' }];
+    const s = buildSocieties([{ id: 'krishnaenclave', name: 'Krishna Enclave' }, { id: 'shivvihar', name: 'Shiv Vihar' }], [{ id: 'r9', rera: 'U9', name: 'Krishna Enclave', dist: 'Haridwar' }], items);
+    expect(s.map((x) => [x.id, x.ids, !!x.rera])).toEqual([['krishnaenclave', ['a'], false], ['shivvihar', [], false], ['haridwar-krishnaenclave', ['b'], true]]);
+  });
   it('finds a society by its other name', () => { const items = [{ id: 'a', society: 'ATS Glenvale' }]; expect(buildSocieties([{ id: 'atsheavenlyfoothills', name: 'ATS Heavenly Foothills', also: ['ATS Glenvale'], lat: 30.3, lng: 78 }], [], items)[0].ids).toEqual(['a']); });
   it('makes the same key as the pipeline', () => expect(socKey('The Sunrise Apartments Phase 2')).toBe('sunrise'));
   it('ranks dealers by adverts near a point', () => expect(dealersNear([{ id: 1, src: 'yt', dealer: 'A', lat: 30.3, lng: 78 }, { id: 2, src: 'yt', dealer: 'B', lat: 30.3, lng: 78 }, { id: 3, src: 'yt', dealer: 'B', lat: 30.301, lng: 78 }, { id: 4, src: 'yt', dealer: 'C', lat: 30.4, lng: 78 }], 30.3, 78).map((d) => [d.name, d.n])).toEqual([['B', 2], ['A', 1]]));
@@ -62,6 +67,6 @@ describe('sortDealers', () => {
 describe('firmRows', () => {
   const items = [{ id: 'y1', src: 'yt', dealer: 'A', area: 'Thano, Doiwala', lat: 30.2, lng: 78.2, date: '2026-12-01' }, { id: 'm1', src: 'mb', area: 'Raipur', lat: 30.3, lng: 78.1, date: '2026-12-02' }];
   const book = cleanContacts({ kind: 'dpf-contacts', phones: { A: ['9000000001'] }, firms: [{ name: 'A Homes', kinds: ['dealer', 'builder'], yt: 'A', phones: ['9000000001', '123'], ids: ['m1', 'gone'], proj: ['Green Court'] }, { name: 'B', kinds: ['agent'], phones: [], ids: [] }] });
-  it('gives each firm its videos and its website listings, and drops bad numbers', () => { const [a, b] = firmRows(book, [], items); expect([a.n, a.date, a.phones, a.areas.length]).toEqual([2, '2026-12-02', ['9000000001'], 2]); expect(a.text).toContain('green court'); expect(b.n).toBe(0); });
+  it('gives each firm its videos and its website listings, and drops bad numbers', () => { const [a, b] = firmRows(book, [], items); expect([a.n, a.date, a.phones, a.areas.length]).toEqual([2, '2026-12-02', ['9000000001'], 2]); expect(a.text).toContain('green court'); expect(a.text).toMatch(/builder.*dehradun/); expect(b.n).toBe(0); });
   it('falls back to the YouTube dealers without a contacts file', () => expect(firmRows(null, [{ name: 'A', url: 'u' }], items).map((f) => [f.name, f.n, f.phones.length])).toEqual([['A', 1, 0]]));
 });

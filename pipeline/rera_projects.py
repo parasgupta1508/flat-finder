@@ -1,4 +1,4 @@
-"""Promoters (builders) of RERA-registered projects around Dehradun, from the authority's public register.
+"""Promoters (builders) of RERA-registered projects in Dehradun, Haridwar, Tehri (Narendra Nagar, Tapovan) and Pauri districts, from the authority's public register.
 
   python rera_projects.py [fetch]      keeps pages in cache/gov/rera/p/, writes cache/rera_projects.json (stays on this computer)
 
@@ -11,14 +11,23 @@ from pathlib import Path
 HERE = Path(__file__).parent; RERA = HERE / "cache/gov/rera"; PAGES = RERA / "p"; BASE = "https://uttarakhandrera.uk.gov.in/"
 clean = lambda s: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s or ""))).strip(" ,")
 text = lambda t: clean(re.sub(r"(?s)<(script|style).*?</\1>|<!--.*?-->", " ", t))
-HERE_RX = re.compile(r"(?i)dehradun|rishikesh|vikas ?nagar|doiwala|mussoorie")
+HERE_RX = re.compile(r"(?i)dehradun|rishikesh|vikas ?nagar|doiwala|mussoorie|haridwar|tehri|narendra ?nagar|pauri")
 
 
 def promoter(t):
-    """(phone, email) in the promoter's own row."""
-    x = text(t); m = re.search(r"Promoter Details(.*?)(?:Project Chairman|Project Member|RERA Registration Details|Development Details)", x)
-    s = m[1] if m else ""; ph = re.search(r"(?<!\d)([6-9]\d{9})(?!\d)", s); em = re.search(r"[\w.+-]+\[at\][\w.-]+(?:\[dot\][\w-]+)+", s)
+    """(phone, email) in the promoter's own row. Builders registered as individuals have an Applicant Details row instead."""
+    x = text(t); m = re.search(r"(?:Promoter|Applicant) Details(.*?)(?:Project Chairman|Project Member|RERA Registration Details|Development Details)", x)
+    s = m[1] if m else ""; ph = re.search(r"(?<!\d)([6-9]\d{9})(?!\d)", s); em = re.search(r"(?:[\w.+-]+\[dot\])*[\w.+-]+\[at\][\w.-]+(?:\[dot\][\w-]+)+", s)
     return ph and ph[1], em and em[0].replace("[at]", "@").replace("[dot]", ".").lower()
+
+
+def facts(t):
+    """What is being built, how far it is, and the dates given to the authority."""
+    x = text(t); g = lambda a, b: (re.search(re.escape(a) + r" : (.{1,60}?) " + re.escape(b), x) or [0, None])[1]
+    day = g("Date of Registration", "Address"); m = re.search(r"(\w{3}) (\d\d) .*?(\d{4})$", day or "")
+    end = re.search(r"Project End Date : (\d\d)-(\d\d)-(\d{4})", x)
+    land = re.search(r"Total Area of Project Land : ([\d.]+) sq Mt", x)
+    return {"acres": round(float(land[1]) / 4046.86, 1) if land and 200 < float(land[1]) < 2e6 else None, "what": g("Project Type", "Project End Date"), "status": g("Project Status", "Total Open Area"), "since": m and time.strftime("%Y-%m-%d", time.strptime(" ".join(m.groups()), "%b %d %Y")), "end": end and f"{end[3]}-{end[2]}-{end[1]}"}
 
 
 def main():
@@ -35,7 +44,7 @@ def main():
         if not f.exists():
             try: curl(f"viewProjectDetailPage?projectID={r['pid']}", f); time.sleep(.2)
             except Exception as e: r["err"] = str(e)[:60]; return
-        r["phone"], r["email"] = promoter(f.read_text(encoding="utf-8", errors="replace"))
+        t = f.read_text(encoding="utf-8", errors="replace"); r["phone"], r["email"] = promoter(t); r.update(facts(t))
     t0 = time.time()
     with ThreadPoolExecutor(4) as ex: list(ex.map(page, rows))
     (HERE / "cache/rera_projects.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")

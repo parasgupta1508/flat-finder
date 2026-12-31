@@ -1,5 +1,6 @@
 // Societies and approved colonies as one list, so every count on the screen comes from the same place.
 import { kmApart } from './plan.js';
+import { TOWNS, townOf } from './logic.js';
 
 export const socKey = (s) => (s || '').replace(/\b(phase|ph)[\s-]*\w+$|\b(the|society|apartments?|project)\b/gi, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 export const ENTRY = { closed: ['Closed', 'Gated: a gate on the map, or adverts say so'], one: ['Probably closed', 'One way in on the street map, so probably closed'], guard: ['Probably closed', 'The portal lists security, so probably closed'], open: ['Open', 'On a through street'], unknown: ['', 'Closed or open: not known'] };
@@ -25,17 +26,19 @@ export function passes(s, f, skip) {
 export const picked = (f) => Object.entries(FACETS).flatMap(([g, [, o]]) => f[g].map((k) => [g, k, o[k][0]]));
 
 /** soc: rows of societies.json. appr: rows of approved.json. items: adverts with h.ap set. Sets h.soc on each advert. */
+// Many colonies in Haridwar district carry the name of one in Dehradun, so a name counts only inside its own district.
+const own = (x) => (x.dist ? `${x.dist.toLowerCase()}-` : '');
 export function buildSocieties(soc, appr, items) {
   const out = soc.map((s) => ({ ...s, acres: s.acres, aps: [], ids: [] })), byId = new Map(out.map((s) => [s.id, s])), at = new Map();
-  for (const s of out) for (const n of s.also || []) if (!byId.has(socKey(n))) byId.set(socKey(n), s);
+  for (const s of out) for (const n of s.also || []) if (!byId.has(own(s) + socKey(n))) byId.set(own(s) + socKey(n), s);
   for (const r of appr) {
-    const k = socKey(r.name), plain = !/^layout in/i.test(r.name); let s = plain && k.length > 3 ? byId.get(k) : null;
+    const k = own(r) + socKey(r.name), plain = !/^layout in/i.test(r.name) && socKey(r.name).length > 3; let s = plain ? byId.get(k) : null;
     if (s && r.lat && s.lat && kmApart(r.lat, r.lng, s.lat, s.lng) > 4) s = null;
-    if (!s) { s = { id: plain && k.length > 3 && !byId.has(k) ? k : `a-${r.id}`, name: r.name, lat: r.lat, lng: r.lng, area: r.area, acres: r.acres, type: { 'Plotted Development': 'plots', 'Residential/Group Housing': 'flats' }[r.type], how: !r.lat ? 'none' : r.exact ? 'point' : 'village', entry: 'unknown', aps: [], ids: [] }; out.push(s); byId.set(s.id, s); }
+    if (!s) { s = { id: plain && !byId.has(k) ? k : `a-${r.id}`, name: r.name, lat: r.lat, lng: r.lng, area: r.area, acres: r.acres, type: { 'Plotted Development': 'plots', 'Residential/Group Housing': 'flats' }[r.type], how: !r.lat ? 'none' : r.exact ? 'point' : 'village', entry: 'unknown', ...(r.dist ? { dist: r.dist } : {}), aps: [], ids: [] }; out.push(s); byId.set(s.id, s); }
     s.aps.push(r); at.set(r.id, s); s.area ||= r.area; s.acres ||= r.acres; if (r.rera) s.rera = 1; if (r.mdda) s.mdda = 1; s.plans ||= r.plans;
   }
-  const loose = (n) => socKey((n || '').replace(/\b(colony|enclave)\b/gi, '')), by2 = new Map(); for (const s of out) for (const n of [s.name, ...(s.also || [])]) if (loose(n).length > 5) by2.set(loose(n), by2.has(loose(n)) && by2.get(loose(n)) !== s ? null : s);
-  for (const h of items) { const s = (h.ap || []).map((r) => at.get(r.id)).find(Boolean) || byId.get(socKey(h.society)) || (h.society && by2.get(loose(h.society))); if (s) { s.ids.push(h.id); h.soc = s.id; } }
+  const loose = (n) => socKey((n || '').replace(/\b(colony|enclave)\b/gi, '')), by2 = new Map(); for (const s of out) for (const n of [s.name, ...(s.also || [])]) { const k = own(s) + loose(n); if (loose(n).length > 5) by2.set(k, by2.has(k) && by2.get(k) !== s ? null : s); }
+  for (const h of items) { const s = (h.ap || []).map((r) => at.get(r.id)).find(Boolean) || (h.society && (byId.get(own(h) + socKey(h.society)) || by2.get(own(h) + loose(h.society)))); if (s) { s.ids.push(h.id); h.soc = s.id; } }
   return out;
 }
 /** Dealers with adverts near a point, most adverts first: [{ name, n, ids }]. */
@@ -63,14 +66,14 @@ export function firmRows(book, dealers, items) {
   return base.map((f, i) => {
     const hs = [...new Set([...(own.get(f.yt) || []), ...[...f.ids, ...(f.pids || [])].map((x) => byId.get(x)).filter(Boolean)])], pins = hs.filter((h) => h.lat && !h.wide).map((h) => [h.lat, h.lng]), area = {};
     for (const h of hs) { const a = (h.area || '').split(', ')[0]; if (a) area[a] = (area[a] || 0) + 1; }
-    return { ...f, i, hs, n: hs.length, areas: Object.entries(area).sort((a, b) => b[1] - a[1]), date: hs.reduce((m, h) => (h.date > m ? h.date : m), ''), pts: pins.length ? pins : f.lat ? [[f.lat, f.lng]] : [], text: `${f.name} ${f.also.join(' ')} ${f.proj.join(' ')} ${f.place || ''} ${f.addr || ''} ${Object.keys(area).join(' ')}`.toLowerCase() };
+    return { ...f, i, hs, n: hs.length, areas: Object.entries(area).sort((a, b) => b[1] - a[1]), date: hs.reduce((m, h) => (h.date > m ? h.date : m), ''), pts: pins.length ? pins : f.lat ? [[f.lat, f.lng]] : [], text: `${f.name} ${f.also.join(' ')} ${f.proj.join(' ')} ${f.place || ''} ${f.addr || ''} ${Object.keys(area).join(' ')} ${f.kinds.join(' ')} ${[...new Set(hs.map((h) => TOWNS[townOf(h)].name))].join(' ')}`.toLowerCase() };
   });
 }
 
 // Rows for the dealers panel. at = [lat, lng] or null; a row's distance is to its closest pinned property, or to its office, in whole km because most pins are area centres.
 export function sortDealers(rows, by, at) {
   const l = rows.map((d) => { const k = at ? d.pts.map(([a, b]) => kmApart(at[0], at[1], a, b)) : []; return { ...d, km: k.length ? Math.min(...k) : null, close: k.filter((x) => x <= 3).length }; }), step = (d) => (d.km < 1 ? 0 : Math.round(d.km));
-  const az = (a, b) => a.name.localeCompare(b.name), n = (a, b) => b.here - a.here || b.n - a.n;
+  const az = (a, b) => a.name.localeCompare(b.name), n = (a, b) => b.here - a.here || b.n - a.n || (b.proj?.length || 0) - (a.proj?.length || 0);
   if (by === 'az') return l.sort(az);
   if (by === 'new') return l.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || n(a, b) || az(a, b));
   if (at) return l.sort((a, b) => (a.km == null) - (b.km == null) || step(a) - step(b) || b.close - a.close || n(a, b));

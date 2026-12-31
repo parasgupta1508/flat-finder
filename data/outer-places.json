@@ -1,0 +1,280 @@
+{
+ "note": "Points for places next to the Dehradun map, used by outer_towns.py. A locality missing here is shown as a circle over its whole town.",
+ "towns": {
+  "Haridwar": [29.945, 78.14, 7000],
+  "Roorkee": [29.868, 77.888, 5000],
+  "Rishikesh": [30.09, 78.28, 5000],
+  "Narendra Nagar": [30.16, 78.29, 3000],
+  "Mussoorie": [30.455, 78.074, 4000]
+ },
+ "same_as": {
+  "nirmal bag": "Nirmal Bagh",
+  "virbhadra": "Veerbhadra",
+  "veerbhadra road": "Virbhadra Road",
+  "veerbhadra marg": "Virbhadra Road",
+  "avas vikas": "Avas Vikas Colony",
+  "shyampur": "Shyampur (Rishikesh)",
+  "idpl": "IDPL Colony"
+ },
+ "places": [
+  {
+   "name": "Bahadrabad",
+   "town": "Haridwar",
+   "at": [29.92, 78.044],
+   "from": "OpenStreetMap",
+   "also": ["bahadarabad", "bhadrabad", "bahadarbad"]
+  },
+  {
+   "name": "Sidcul",
+   "town": "Haridwar",
+   "at": [29.967, 78.06],
+   "from": "point shared by Square Yards adverts",
+   "also": ["sidcul nh 73", "siidcul"]
+  },
+  {
+   "name": "Roshnabad",
+   "town": "Haridwar",
+   "at": [29.969, 78.048],
+   "from": "OpenStreetMap (stadium)",
+   "also": []
+  },
+  {
+   "name": "Shantikunj",
+   "town": "Haridwar",
+   "at": [29.991, 78.191],
+   "from": "OpenStreetMap",
+   "also": []
+  },
+  {
+   "name": "Patanjali",
+   "town": "Haridwar",
+   "at": [29.906, 78.002],
+   "from": "OpenStreetMap",
+   "also": ["patanjali yogpeeth", "patanjali phase 1"]
+  },
+  {
+   "name": "Kankhal",
+   "town": "Haridwar",
+   "at": [29.926, 78.145],
+   "from": "OpenStreetMap",
+   "also": []
+  },
+  {
+   "name": "Jagjeetpur",
+   "town": "Haridwar",
+   "at": [29.918, 78.136],
+   "from": "point shared by Square Yards adverts",
+   "also": ["jagjitpur", "jagjeet pur"]
+  },
+  {
+   "name": "Jwalapur",
+   "town": "Haridwar",
+   "at": [29.924, 78.108],
+   "from": "OpenStreetMap",
+   "also": ["jawalapur"]
+  },
+  {
+   "name": "Har Ki Pauri",
+   "town": "Haridwar",
+   "at": [29.957, 78.171],
+   "from": "OpenStreetMap",
+   "also": []
+  },
+  {
+   "name": "Motichur",
+   "town": "Haridwar",
+   "at": [29.981, 78.177],
+   "from": "OpenStreetMap (station)",
+   "also": []
+  },
+  {
+   "name": "Jamalpur",
+   "town": "Haridwar",
+   "at": [29.912, 78.112],
+   "from": "point shared by Square Yards adverts",
+   "also": ["jamalpur kalan"]
+  },
+  {
+   "name": "Missarpur",
+   "town": "Haridwar",
+   "at": [29.89, 78.134],
+   "from": "OpenStreetMap",
+   "also": ["misarpur"]
+  },
+  {
+   "name": "Kangri",
+   "town": "Haridwar",
+   "at": [29.897, 78.175],
+   "from": "OpenStreetMap (health centre)",
+   "also": []
+  },
+  {
+   "name": "Laksar",
+   "town": "Haridwar",
+   "at": [29.747, 78.024],
+   "from": "OpenStreetMap",
+   "also": []
+  },
+  {
+   "name": "Aneki Hetmapur",
+   "town": "Haridwar",
+   "at": [29.975, 78.037],
+   "from": "point shared by Square Yards adverts",
+   "also": ["anneki hetmapur", "anneki hetampur", "annekhi hetampur", "anneki hetampur", "anneki"]
+  },
+  {
+   "name": "Bawali Kalanjari",
+   "town": "Haridwar",
+   "at": [29.896, 77.999],
+   "from": "point shared by Square Yards adverts",
+   "also": ["bawalikalanzri", "bawli kalanjari", "bavali kalanjari", "bavli kalanjari", "bavali kalanjri", "bawali kalanjri"]
+  },
+  {
+   "name": "Panchayanpur",
+   "town": "Haridwar",
+   "at": [29.901, 77.99],
+   "from": "point shared by Square Yards adverts",
+   "also": ["panchyanpur"]
+  },
+  {
+   "name": "Dadpur Govindpur",
+   "town": "Haridwar",
+   "at": [29.934, 78.039],
+   "from": "point shared by Square Yards adverts",
+   "also": []
+  },
+  {
+   "name": "Rahmatpur",
+   "town": "Roorkee",
+   "at": [29.906, 77.947],
+   "from": "point shared by Square Yards adverts",
+   "also": ["rehmatpur"]
+  },
+  {
+   "name": "Badheri Rajputan",
+   "town": "Roorkee",
+   "at": [29.906, 77.983],
+   "from": "point shared by Square Yards adverts",
+   "also": ["badhedi rajputan", "bhadheri rajputan"]
+  },
+  {
+   "name": "Bhagwanpur",
+   "town": "Roorkee",
+   "at": [29.942, 77.814],
+   "from": "OpenStreetMap",
+   "also": []
+  },
+  {
+   "name": "Bhangeri",
+   "town": "Roorkee",
+   "at": [29.855, 77.913],
+   "from": "OpenStreetMap (health centre)",
+   "also": []
+  },
+  {
+   "name": "Salempur Rajputan",
+   "town": "Roorkee",
+   "at": [29.876, 77.862],
+   "from": "point shared by Square Yards adverts",
+   "also": []
+  },
+  {
+   "name": "Civil Lines",
+   "town": "Roorkee",
+   "at": [29.87, 77.888],
+   "from": "OpenStreetMap",
+   "also": []
+  },
+  {
+   "name": "Durga Colony",
+   "town": "Roorkee",
+   "at": [29.844, 77.918],
+   "from": "OpenStreetMap",
+   "also": []
+  },
+  {
+   "name": "Dhandera",
+   "town": "Roorkee",
+   "at": [29.844, 77.902],
+   "from": "OpenStreetMap (station)",
+   "also": []
+  },
+  {
+   "name": "Paniyala",
+   "town": "Roorkee",
+   "at": [29.854, 77.845],
+   "from": "OpenStreetMap (health centre)",
+   "also": ["paniyala road"]
+  },
+  {
+   "name": "Manglaur",
+   "town": "Roorkee",
+   "at": [29.792, 77.876],
+   "from": "OpenStreetMap",
+   "also": []
+  },
+  {
+   "name": "Piran Kaliyar",
+   "town": "Roorkee",
+   "at": [29.923, 77.939],
+   "from": "OpenStreetMap",
+   "also": []
+  },
+  {
+   "name": "Ganeshpur",
+   "town": "Roorkee",
+   "at": [29.861, 77.873],
+   "from": "OpenStreetMap (road)",
+   "also": []
+  },
+  {
+   "name": "Preet Vihar Colony",
+   "town": "Roorkee",
+   "at": [29.856, 77.872],
+   "from": "point shared by Square Yards adverts",
+   "also": []
+  },
+  {
+   "name": "Shivpuri",
+   "town": "Rishikesh",
+   "at": [30.138, 78.392],
+   "from": "OpenStreetMap",
+   "also": []
+  },
+  {
+   "name": "Ram Jhula",
+   "town": "Rishikesh",
+   "at": [30.123, 78.315],
+   "from": "OpenStreetMap",
+   "also": []
+  },
+  {
+   "name": "Laxman Jhula",
+   "town": "Rishikesh",
+   "at": [30.126, 78.329],
+   "from": "OpenStreetMap",
+   "also": ["laxman jhula road"]
+  },
+  {
+   "name": "Khairi Khurd",
+   "town": "Rishikesh",
+   "at": [30.063, 78.22],
+   "from": "point shared by Square Yards adverts",
+   "also": ["khari khurd"]
+  },
+  {
+   "name": "Pragati Vihar",
+   "town": "Rishikesh",
+   "at": [30.111, 78.285],
+   "from": "OpenStreetMap",
+   "also": []
+  },
+  {
+   "name": "Narendra Nagar",
+   "town": "Narendra Nagar",
+   "at": [30.159, 78.287],
+   "from": "OpenStreetMap",
+   "also": ["narendra", "narendranagar"]
+  }
+ ]
+}

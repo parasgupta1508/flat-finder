@@ -1,6 +1,6 @@
-"""Save the public directory pages of agents and builders for Dehradun on RealEstateIndia (robots.txt allows them).
+"""Save the public directory pages of agents and builders for Dehradun, Haridwar, Rishikesh, Roorkee and Tehri Garhwal on RealEstateIndia (robots.txt allows them).
 
-  python directory_crawl.py        about 130 pages, kept in cache/directory/, a second run reads the disk
+  python directory_crawl.py        about 210 pages, kept in cache/directory/, a second run reads the disk
 
 Their phone numbers sit behind an enquiry form; we do not send enquiries or go round it. Many entries give their own website, which directory_sites.py reads.
 """
@@ -24,11 +24,11 @@ def cards(page):
 
 if __name__ == "__main__":
     out = {}
-    for kind, slug in (("builder", "builders-developers-in-dehradun.htm"), ("agent", "agents-brokers-in-dehradun.htm")):
-        first = get("directory", B + slug); total = int(re.search(r"\((\d+) results\)", clean(first))[1]); pages = -(-total // max(1, len(list(cards(first)))))
-        with ThreadPoolExecutor(4) as ex: texts = [first, *ex.map(lambda k: get("directory", f"{B}{slug}?page={k}", 0.6), range(2, pages + 1))]
+    for kind, slug, box in [(k, f"{s}-in-{town}.htm", "directory" if town == "dehradun" else "outer_directory") for town in ("dehradun", "haridwar", "rishikesh", "roorkee", "tehri-garhwal") for k, s in (("builder", "builders-developers"), ("agent", "agents-brokers"))]:
+        first = get(box, B + slug); total = int(re.search(r"\((\d+) results\)", clean(first))[1]); pages = -(-total // max(1, len(list(cards(first)))))
+        with ThreadPoolExecutor(4) as ex: texts = [first, *ex.map(lambda k: get(box, f"{B}{slug}?page={k}", 0.6), range(2, pages + 1))]
         for t in texts:
             for c in cards(t): out.setdefault(c["id"], {**c, "kind": kind})
-        print(kind, total, "listed", pages, "pages, kept", sum(x["kind"] == kind for x in out.values()), "refused" if REFUSED.is_set() else "", flush=True)
+        print(slug, total, "listed", pages, "pages, kept", sum(x["kind"] == kind for x in out.values()), "refused" if REFUSED.is_set() else "", flush=True)
     (HERE / "cache/directory.json").write_text(json.dumps(list(out.values()), ensure_ascii=False), encoding="utf-8")
     print(len(out), "firms,", sum(bool(x["web"]) for x in out.values()), "with a website,", sum(x["sale"] + x["rent"] > 0 for x in out.values()), "with properties")

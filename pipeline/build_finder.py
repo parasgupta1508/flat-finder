@@ -96,7 +96,7 @@ def realestateindia():
                 continue
             seen.add(u[3])
             slug = u[2].split("-for-sale-")[0]
-            kind = next((k for w, k in (("residential-plot", "plot"), ("farm-house", "house"), ("agricultural", "farm"), ("builder-floor", "floor"), ("flats", "flat"), ("penthouse", "flat"), ("studio", "flat"),
+            kind = next((k for w, k in (("residential-plot", "plot"), ("farm-house", "house"), ("independent-house", "house"), ("sq-ft-home", "house"), ("agricultural", "farm"), ("builder-floor", "floor"), ("flats", "flat"), ("penthouse", "flat"), ("studio", "flat"),
                                         ("houses", "house"), ("villa", "house")) if w in slug), "commercial")
             t = tx((re.search(r"<h2>(.*?)</h2>", c, re.S) or [0, ""])[1])
             f = {tx(a): tx(b) for a, b in re.findall(r'area-top">(.*?)</span>\s*<span class="area-btm">(.*?)</span>\s*(?:</li>|<)', c, re.S)}

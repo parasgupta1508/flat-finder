@@ -37,11 +37,16 @@ def test_each_number_keeps_its_source_and_doubtful_ones_stay_apart():
     assert len(rows) == 2 and rows[0]["phones"] == ["9000000001", "9000000002"] and rows[0]["via"] == ["their website", "RERA register"]
 
 
-def test_only_dehradun_firms_are_kept():
-    dun, rishikesh, vikas = {"area": "Mussoorie Road", "lat": 30.38, "lng": 78.07}, {"area": "Tapovan", "lat": 30.13, "lng": 78.32}, {"area": "Vikasnagar", "lat": 30.47, "lng": 77.77}
-    assert f.in_dehradun({}, [dun, rishikesh]) and f.in_dehradun({}, [vikas]) and not f.in_dehradun({}, [rishikesh])
-    assert f.in_dehradun({"place": "Haridwar Road"}, []) and f.in_dehradun({"addr": "Mussoorie Road, Dehradun"}, [])
-    assert not f.in_dehradun({"place": "Sector 63 Noida (also deals in Dehradun)"}, []) and not f.in_dehradun({"addr": "Shyampur, Rishikesh, Dehradun"}, [])
+def test_firms_of_the_region_are_kept_and_far_ones_are_not():
+    for ad in ("Shyampur, Rishikesh, Dehradun", "Khasra 12, Roorkee, Haridwar, Uttarakhand", "Delhi Road, Roorkee", "Narendra Nagar, Tehri"): assert f.in_region({"addr": ad}, [])
+    assert f.in_region({"place": "Haridwar Road"}, []) and f.in_region({"place": "Sector 63 Noida"}, [{"id": "m1"}])
+    assert not f.in_region({"place": "Sector 63 Noida (also deals in Dehradun)"}, []) and not f.in_region({"place": "Saharanpur"}, [])
+
+
+def test_long_lists_of_owners_get_a_short_name():
+    n, full = f.short("Mr Brij Bhushan Kaushik, Mr Bimal Nautiyal, Mr. Satish Tyagi, Mrs. Bina Tyagi & Mr. Lalit Nayyar")
+    assert n == "Mr Brij Bhushan Kaushik and 4 others" and "Lalit Nayyar" in full
+    assert f.short("MONU TYAGI") == ("Monu Tyagi", None)
 
 
 def test_directory_number_needs_the_same_locality():

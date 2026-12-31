@@ -10,12 +10,12 @@ from pathlib import Path
 
 HERE = Path(__file__).parent; WEB = HERE.parent / "web/public/data"
 rd = lambda p: json.loads(Path(p).read_text(encoding="utf-8"))
-AWAY = re.compile(r"(?i)rishikesh|mussoorie|haridwar(?!\s*(?:road|bypass|by|-dehradun|rd))|tapovan(?! enclave)|muni ki reti|narendra ?nagar|dhanaulti|biharigarh|also deals in dehradun")
-OFFICE_AWAY = re.compile(r"(?i)(?:rishikesh|mussoorie)(?!\s*(?:road|rd|diversion))")
+FAR = re.compile(r"(?i)\b(noida|ghaziabad|gurgaon|gurugram|faridabad|new delhi|delhi ncr|saharanpur|paonta|chandigarh|meerut|lucknow|haldwani|nainital|rudrapur|kashipur|biharigarh)\b")
+NEAR = re.compile(r"(?i)dehra ?dun|doon|mussoorie|rishikesh|haridwar|hardwar|roorkee|narendra ?nagar|tehri|uttarakhand")
 TRADE = re.compile(r"(?i)propert|estate|realt|realit|build|construct|develop|promot|infra|associat|homes|villas|investor|plots")
 ONE_OF_A_KIND = {"devagrabuilders", "ifirealty", "investorsclinic", "pacificdevelopmentcorp"}   # names no other local firm has
 NOT_TRADE = re.compile(r"(?i)pest|water|interior|decor|architect|security|insurance|finance corp|flower|^property dealer$|^property solutions$")
-REGION = re.compile(r"(?i)dehradun|mussoorie|rishikesh|doiwala|vikas ?nagar|selaqui|sahaspur|herbertpur|raiwala")
+REGION = re.compile(r"(?i)dehradun|mussoorie|rishikesh|haridwar|roorkee|narendra ?nagar|doiwala|vikas ?nagar|selaqui|sahaspur|herbertpur|raiwala")
 GENERIC = {"", "property", "dehradunproperty", "realestate", "propertydealer", "doonproperty", "properties", "dkestate", "doonrealestate", "builder"}
 PERSON = re.compile(r"(?i)^(mr|mrs|ms|shri|smt|capt|col|dr)\b\.?")
 
@@ -37,17 +37,20 @@ def tidy(s):
     return re.sub(r"\b(Llp|Uk|Ups|Mdda|Gtm|Dk|Nk|Sk|Ds)\b", lambda m: m[0].upper(), s.title()) if s.isupper() or s.islower() else s
 
 
-def is_away(h):
-    """A property in Rishikesh, Mussoorie or beyond, not in Dehradun and its valley."""
-    a = h.get("area") or ""
-    return h.get("city") in ("Rishikesh", "Mussoorie") or bool(AWAY.search(re.sub(r"(?i)mussoorie (road|diversion)", "", a))) or bool(h.get("lat") and (h["lat"] < 30.155 and h["lng"] > 78.2 or h["lat"] > 30.44 and h["lng"] > 77.98))
+def in_region(r, hs):
+    """Kept when it has a property on our map; with none, when its office is not in a far city such as Noida."""
+    if hs: return True
+    if re.search(r"(?i)\bnoida\b", r.get("name") or "") and not r.get("addr"): return False
+    seat, also, _ = (r.get("place") or "").partition("(also deals")
+    if also and not NEAR.search(seat) and not NEAR.search(r.get("addr") or ""): return False   # its office is elsewhere, and none of its listings are here
+    at = f"{seat} {r.get('addr') or ''}"
+    return not FAR.search(re.sub(r"(?i)(saharanpur|delhi|paonta|noida|meerut)[ -]*(sahib )?(road|rd|highway|haridwar|roorkee)", "", at)) or bool(r.get("proj")) or bool(NEAR.search(r.get("addr") or "") and not FAR.search(seat))
 
 
-def in_dehradun(r, hs):
-    """Kept when at least one property is in Dehradun; with no property, when the office is not in another town."""
-    if hs: return not all(is_away(h) for h in hs)
-    if re.search(r"(?i)\b(noida|haridwar|rishikesh|mussoorie|roorkee)\b", r.get("name") or "") and not r.get("addr"): return False
-    return not AWAY.search(re.sub(r"(?i)(mussoorie|haridwar|rishikesh)[ -]*(road|diversion|bypass|dehradun)", "", r.get("place") or "")) and not OFFICE_AWAY.search(r.get("addr") or "")
+def short(name):
+    """(short name, whole name): RERA lists every co-owner of a private project in one long line."""
+    n = re.sub(r"^1[. ]+(?=[a-zA-Z])", "", tidy(name)); parts = [p.strip(" .,") for p in re.split(r"\s*,\s*|\s+(?:and|&)\s+(?=(?:mrs?|smt|shri|ms)\b)|\s\d\.?\s", n, flags=re.I) if p.strip(" .,")]
+    return (f"{parts[0]} and {len(parts) - 1} others", n) if len(n) > 70 and len(parts) > 2 else (n, None)
 
 
 def same_place(g, words):
@@ -68,12 +71,13 @@ def join(entries):
         if hit is not None and by_name.get(k) != hit and "builder" in rows[hit]["kinds"] and e["kind"] == "builder" and first(e["name"]) != first(rows[hit]["name"]): hit = None   # two builders with one phone: often the same consultant
         if hit is not None and e.get("yt") and rows[hit].get("yt"): hit = None
         if hit is None:
-            rows.append({"name": e["name"], "kinds": [], "phones": [], "via": [], "ids": [], "proj": [], "also": []}); hit = len(rows) - 1
+            rows.append({"name": e["name"], "regs": [], "kinds": [], "phones": [], "via": [], "ids": [], "proj": [], "also": []}); hit = len(rows) - 1
         r = rows[hit]
         if key(e["name"]) != key(r["name"]) and e["name"] not in r["also"]: r["also"].append(e["name"])
         r["via"] += [e.get("via", {}).get(p) or "" for p in dict.fromkeys(e["phones"]) if p not in r["phones"]]
-        for f, v in (("kinds", [e["kind"]]), ("phones", e["phones"]), ("ids", e.get("ids") or []), ("proj", e.get("proj") or [])): r[f] += [x for x in v if x not in r[f]]
-        for f in ("yt", "web", "page", "reg", "year", "addr", "lat", "lng", "place"):
+        for f, v in (("kinds", [e["kind"]]), ("phones", e["phones"]), ("ids", e.get("ids") or []), ("proj", e.get("proj") or []), ("regs", e.get("regs") or [])): r[f] += [x for x in v if x not in r[f]]
+        if e.get("full") and e["full"] not in r["also"]: r["also"].append(e["full"])
+        for f in ("yt", "web", "page", "reg", "year", "addr", "lat", "lng", "place", "south"):
             if e.get(f) and not r.get(f): r[f] = e[f]
         if k: by_name.setdefault(k, hit)
         for p in e["phones"]: by_phone.setdefault(p, hit)
@@ -96,7 +100,7 @@ def main():
         if n not in extra["news"]: E.append({"name": n, "kind": "dealer", "yt": n, "phones": book["phones"].get(n, []), "web": site(n).get("web")})
     # sellers named on RealEstateIndia's listing pages
     own, prof = collections.defaultdict(list), {}
-    for f in (HERE / "cache/realestateindia").glob("*.gz"):
+    for f in [*(HERE / "cache/realestateindia").glob("*.gz"), *(HERE / "cache/outer_realestateindia").glob("*.gz")]:
         for c in gzip.open(f).read().decode("utf-8", "replace").split('class="prop-clasified ps-list"')[1:]:
             p = re.search(r'cal_user_info_name">\s*<a href="([^"]+/profile/[^"]+?-(\d+)/)"[^>]*>(.*?)</a>', c)
             if p:
@@ -110,7 +114,7 @@ def main():
             s = site(d["name"]); E.append({"name": tidy(d["name"]), "kind": d["kind"], "phones": s.get("phones", []), "web": s.get("web"), "page": d["url"], "ids": own.get(i, []), "place": re.sub(r"\s*Dehradun$", "", d["place"]).strip()})
     # agents and builders on Magicbricks: never owners
     G = collections.defaultdict(list)
-    for x in rd(HERE / "cache/listings_dehradun.json"):
+    for x in rd(HERE / "cache/listings_dehradun.json") + rd(HERE / "cache/listings_outer.json"):
         if x["seller_type"] in ("Agent", "Builder") and "m" + x["id"] in have: G[(x["company"] or x["seller"] or "").strip(), x["seller_type"].lower()].append("m" + x["id"])
     for (n, k), ids in G.items():
         if n: E.append({"name": tidy(n), "kind": k, "phones": [], "ids": ids})
@@ -119,8 +123,13 @@ def main():
     R = collections.defaultdict(list)
     for r in rd(HERE / "cache/rera_projects.json"):
         if not r["revoked"] and "Authority" not in (r["ftype"] or ""): R[key(r["firm"]) or r["firm"]].append(r)
+    users = collections.defaultdict(set)
     for g in R.values():
-        s = site(g[0]["firm"]); E.append({"name": tidy(g[0]["firm"]), "kind": "builder", "phones": list(dict.fromkeys([*s.get("phones", []), *[r["phone"] for r in g if r["phone"]]]))[:2], "web": s.get("web"), "reg": g[0]["reg"], "proj": [tidy(r["project"]) for r in g], "addr": tidy(g[0]["address"])})
+        for r in g:
+            if r["phone"]: users[r["phone"]].add(key(r["firm"]) or r["firm"])
+    many = {p for p, u in users.items() if len(u) > 3 and not set.intersection(*[set(re.findall(r"[a-z]{4,}", x["firm"].lower())) for g in R.values() for x in g if x["phone"] == p])}   # no word in common: a consultant files their papers
+    for g in R.values():
+        s = site(g[0]["firm"]); nm, full = short(g[0]["firm"]); south = [bool(re.search(r"(?i)haridwar, uttarakhand|roorkee", r["address"])) for r in g]; E.append({"name": nm, "full": full, "south": all(south), "kind": "builder", "phones": list(dict.fromkeys([*s.get("phones", []), *[r["phone"] for r in g if r["phone"]]]))[:2], "web": s.get("web"), "reg": g[0]["reg"], "proj": [tidy(r["project"]) for r in g], "regs": [r["reg"] for r in g], "addr": tidy(g[0]["address"])})
     B = collections.defaultdict(list)
     for s in rd(WEB / "dehradun.json")["societies"]:
         if s["developer"]: B[key(s["developer"]) or s["developer"]].append(s)
@@ -129,7 +138,7 @@ def main():
     for o in book["offices"]:
         if o["kind"] == "rera": E.append({"name": tidy(o["name"]), "kind": "agent", "phones": [o["phone"]] if o["phone"] else [], "reg": o.get("reg"), "year": o.get("year"), "addr": o["address"], "lat": o.get("lat"), "lng": o.get("lng")})
     # where each number was read
-    for e in E: e["via"] = {p: "RERA register" if e.get("reg") else "their website" if e.get("web") else "their YouTube channel" for p in e["phones"]}
+    for e in E: e["via"] = {p: "RERA register. Several builders gave this number, so it may be their consultant" if e.get("reg") and p in many else "RERA register" if e.get("reg") else "their website" if e.get("web") else "their YouTube channel" for p in e["phones"]}
     for e in E:
         for p in sites.get(key(e["name"]) or e["name"], {}).get("phones", []):
             if p in e["via"]: e["via"][p] = "their website"
@@ -147,22 +156,30 @@ def main():
             k = key(g["name"]); E.append({"name": tidy(g["name"]), "kind": "builder" if g["cat"] in ("Builders", "Real-Estate-Developers") else "agent", "phones": g["phones"][:2], "via": {p: "Grotal directory, can be old" for p in g["phones"]}, "addr": tidy(re.sub(r"\s*,?\s*Pin Co?do?e[^,]*", "", g["address"])), "alone": k in words and k not in ONE_OF_A_KIND and not same_place(g, words[k])})
     E.sort(key=lambda e: 0 if e.get("yt") else 1)
     rows = join(E)
+    listed, spot = collections.defaultdict(list), {}; app = rd(WEB / "gov/approved.json")   # adverts that name a registered project, and where the project is
+    for i, regs in app["match"].items():
+        for g in regs: listed[g].append(i)
+    for a in app["rows"]:
+        if a.get("rera") and a.get("lat"): spot[a["rera"]] = (a["lat"], a["lng"])
     soc = collections.defaultdict(list)
     for h in items:
-        if h.get("society"): soc[project_key(h["society"])].append(h["id"])
+        if h.get("society"): soc[h.get("dist") == "Haridwar", project_key(h["society"])].append(h["id"])   # the same colony name in Haridwar is another colony
     for r in rows:
         if "builder" in r["kinds"]:
             seen = set(); r["proj"] = [p for p in r["proj"] if not ((project_key(p) or p) in seen or seen.add(project_key(p) or p))]
-            r["pids"] = [i for p in r["proj"] if project_key(p) for i in soc.get(project_key(p), []) if i not in r["ids"]]   # in its projects, but listed by someone else
+            r["pids"] = [i for p in r["proj"] if project_key(p) for i in soc.get((bool(r.get("south")), project_key(p)), []) if i not in r["ids"]]   # in its projects, but listed by someone else
+            r["pids"] = list(dict.fromkeys([*r["pids"], *[i for g in r["regs"] for i in listed[g] if i in byid and i not in r["ids"]]]))
+            at = next((spot[g] for g in r["regs"] if g in spot), None)
+            if at and not r.get("lat"): r["lat"], r["lng"] = at
     urls = {**{d["name"]: d["url"] for d in yt}, **extra["urls"]}; out = []
     ytids = collections.defaultdict(list)
     for h in items:
         if h["src"] == "yt" and h.get("dealer"): ytids[h["dealer"]].append(h["id"])
-    all_n = len(rows); gone = [r["name"] for r in rows if not in_dehradun(r, [byid[i] for i in [*ytids.get(r.get("yt"), []), *r["ids"], *r.get("pids", [])] if i in byid])]
-    rows = [r for r in rows if r["name"] not in set(gone)]; print("outside Dehradun, left out:", all_n - len(rows), gone[:12])
+    all_n = len(rows); gone = [r["name"] for r in rows if not in_region(r, [byid[i] for i in [*ytids.get(r.get("yt"), []), *r["ids"], *r.get("pids", [])] if i in byid])]
+    rows = [r for r in rows if r["name"] not in set(gone)]; print("too far away, left out:", all_n - len(rows), gone[:12])
     for r in rows:
         if r.get("yt"): r["ch"] = urls[r["yt"]]
-        out.append({k: v for k, v in r.items() if v not in (None, [], "")})
+        out.append({k: v for k, v in r.items() if v not in (None, [], "") and k not in ("south", "regs")})
     book["firms"] = out; book["made"] = datetime.date.today().isoformat(); book["news"] = extra["news"]
     (priv / "contacts.json").write_text(json.dumps(book, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(len(E), "entries became", len(out), "| kinds", collections.Counter(k for r in out for k in r["kinds"]), "| phone", sum(bool(r.get("phones")) for r in out), "| with properties", sum(bool(r.get("ids") or r.get("pids") or r.get("yt")) for r in out), "of those with phone", sum(bool(r.get("phones")) for r in out if r.get("ids") or r.get("pids") or r.get("yt")), "| website", sum("web" in r for r in out), "| bytes", (priv / "contacts.json").stat().st_size)
