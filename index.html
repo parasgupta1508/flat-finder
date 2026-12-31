@@ -1,197 +1,130 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>Flat Finder Dehradun</title>
-  <meta name="description" content="Housing societies in Dehradun on one map. Filter by buy or rent budget, BHK, size, amenities and what is nearby.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="./assets/index-Dx1FJ6l8.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-OKkD4_uU.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dehradun Property Finder</title>
+<meta name="description" content="Plots, houses and flats around Dehradun from property sites and YouTube dealers on one map, with how sure the location is and what the land is like.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 26 12 9l6 9 4-6 8 14z' fill='%23b8430f'/></svg>">
+  <script type="module" crossorigin src="./assets/index-DLvTYFN7.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/homes-CH1QwvPW.js">
+  <link rel="stylesheet" crossorigin href="./assets/homes-DknwiH50.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-FvvSMVuP.css">
 </head>
-<body>
-  <div id="map"></div>
+<body data-pane="map">
+<nav class="tabs" aria-label="Panels"><button data-p="filters">Filters</button><button data-p="map">Map</button><button data-p="results">Properties <b id="tab-n"></b></button></nav>
 
-  <div class="topbar">
-    <button id="btn-guide" title="How this works">Guide</button>
-    <button id="btn-replay" title="Replay the intro">Replay</button>
-    <button id="btn-tour" title="Fly through the matches">Tour</button>
-    <button id="btn-theme" title="Light or dark" aria-label="Switch light or dark"></button>
-    <button id="btn-log" title="Show or hide the right panel">Research log</button>
-    <button id="btn-hide" title="Hide panels for recording">Hide panels</button>
-    <button id="btn-mhide" class="mobile-only" title="Show or hide the panel">Hide panel</button>
+<aside id="filters" aria-label="Filters and map layers">
+  <header>
+    <h1>Dehradun Property Finder</h1>
+    <div class="seg" id="side"></div>
+  </header>
+
+  <div class="scroll" data-side="filters">
+    <div class="main">
+      <div class="f"><label for="purpose">Purpose</label><select id="purpose"></select></div>
+      <p class="fine" id="purpose-tip"></p>
+      <input id="q" type="search" placeholder="Search area, society or dealer" autocomplete="off" aria-label="Search area, society or dealer">
+      <div class="f"><span>Deal</span><div class="seg" id="mode"></div></div>
+      <div class="f"><span id="t-type">Type</span><div class="chips three" id="kinds" role="group" aria-labelledby="t-type"></div></div>
+      <div class="f"><span id="unit">₹ lakh</span><div class="range"><input id="min" type="number" min="0" step="any" placeholder="Lowest" aria-label="Lowest price"><span>to</span><input id="max" type="number" min="0" step="any" placeholder="Highest" aria-label="Highest price"></div></div>
+      <div class="f"><span>Size, gaj</span><div class="range"><input id="minGaj" type="number" min="0" placeholder="Smallest" aria-label="Smallest size in gaj"><span>to</span><input id="maxGaj" type="number" min="0" placeholder="Largest" aria-label="Largest size in gaj"></div></div>
+      <div class="f" id="bhk-row"><span id="t-bhk">Bedrooms</span><div class="chips tight" id="bhk" role="group" aria-labelledby="t-bhk"></div></div>
+    </div>
+    <details open><summary>Master plan<em id="s-plan"></em></summary><div class="in">
+      <p class="fine">Pick a land use. The map paints that land, and the list keeps homes standing mostly on it.</p>
+      <div id="plan"></div>
+      <p class="fine">2041 draft first, else the 2031 valley plan. Edges can be 60 to 140 m off.</p>
+    </div></details>
+    <details><summary>What must be nearby<em id="s-near"></em></summary><div class="in">
+      <div class="chips" id="near"></div>
+      <div class="line"><label for="nearKm">Each within</label><select id="nearKm"><option value="1">1 km</option><option value="2">2 km</option><option value="3">3 km</option><option value="5">5 km</option><option value="8">8 km</option></select></div>
+      <label class="tick"><input type="checkbox" id="student"><span>Student areas only<small>Several colleges, institutes or hostels within 1.5 km</small></span></label>
+      <p class="fine">Places from OpenStreetMap, which misses some.</p>
+    </div></details>
+    <details><summary>Location and roads<em id="s-loc"></em></summary><div class="in">
+      <div class="line"><label for="km">From the city centre</label><select id="km"><option value="0">Any distance</option><option value="5">Within 5 km</option><option value="10">Within 10 km</option><option value="15">Within 15 km</option><option value="20">Within 20 km</option></select></div>
+      <div class="line"><label for="newRoad">New road, any stage</label><select id="newRoad"><option value="0">Not needed</option><option value="1">Within 1 km</option><option value="3">Within 3 km</option><option value="5">Within 5 km</option></select></div>
+      <p class="lg">How well is the place known?</p>
+      <div id="loc"></div>
+    </div></details>
+    <details><summary>Views and setting<em id="s-setting"></em></summary><div class="in">
+      <div class="chips" id="setting"></div>
+      <label class="tick"><input type="checkbox" id="said"><span>Only if the seller says so<small>Otherwise the land alone can suggest it. Buildings and trees may block a view.</small></span></label>
+    </div></details>
+    <details><summary>Hide problems<em id="s-avoid"></em></summary><div class="in"><div id="avoid"></div><p class="fine">Homes we cannot check stay in the list and say so.</p></div></details>
+    <details><summary>Seller and date<em id="s-seller"></em></summary><div class="in">
+      <div class="line"><label for="by">Seller</label><select id="by"><option value="">Anyone</option><option value="owner">Owner</option><option value="agent">Agent</option><option value="builder">Builder</option><option value="dealer">YouTube dealer</option></select></div>
+      <div class="line"><label for="days">Posted</label><select id="days"><option value="0">Any time</option><option value="45">Last 45 days</option><option value="15">Last 15 days</option><option value="7">Last 7 days</option></select></div>
+      <p class="fine" id="days-note" hidden>Homes with no date are hidden. Square Yards shows no dates.</p>
+    </div></details>
+    <details><summary>Websites and channels<em id="s-src"></em></summary><div class="in"><div id="src"></div></div></details>
+    <details><summary>Search other sites</summary><div class="in"><p class="fine">These block automated reading or need a login. Open a search, then add good finds here.</p><div id="outside" class="chips"></div><button class="ghost" id="add">Add a property you found</button></div></details>
+    <p class="fine foot" id="about"></p>
   </div>
 
-  <div class="mtabs" id="mtabs"><button data-t="search" class="on">Search</button><button data-t="society" id="mt-society" disabled>Details</button><button class="collapse" id="m-collapse" aria-label="Collapse panel">⌄</button></div>
-
-  <aside class="panel left" id="filters">
-    <div class="k">Flat Finder · <select id="city-pick" aria-label="City"></select></div>
-    <h1 class="ttl">Find the flat that fits.</h1>
-    <div class="seg views" id="f-view"><button data-v="soc" class="on">Flats by society</button><button data-v="homes">Houses and plots</button></div>
-    <div id="homes">
-      <input id="h-q" type="search" placeholder="Area or dealer, like Thano or Doiwala" autocomplete="off" aria-label="Search houses and plots">
-      <div class="chips" id="h-mode"></div>
-      <div class="k">Type</div><div class="chips" id="h-kind"></div>
-      <div id="h-bhk-row"><div class="k">BHK</div><div class="chips" id="h-bhk"></div></div>
-      <div class="k">Budget and size</div>
-      <div class="h-grid"><select id="h-price" aria-label="Budget"></select><label>From <input id="h-min" type="number" min="0" inputmode="numeric" placeholder="gaj"></label><label>To <input id="h-max" type="number" min="0" inputmode="numeric" placeholder="gaj"></label></div>
-      <div class="k">Land checks</div>
-      <label class="sw"><input type="checkbox" id="h-dry"> Area mostly away from rivers</label>
-      <label class="sw"><input type="checkbox" id="h-clear"> Area mostly not forest or military</label>
-      <label class="sw"><input type="checkbox" id="h-zoned"> Area mostly residential in the plan</label>
-      <div class="k">Found on</div><div class="chips" id="h-src"></div>
-      <div class="k">Posted</div><div class="chips" id="h-days"></div>
-      <div class="count"><div class="k row">Matching homes <button class="linkbtn" id="h-reset">Clear filters</button></div><div class="n" id="h-count">…</div><div class="sub" id="h-sub"></div></div>
-      <div class="k row">Results <select id="h-sort" aria-label="Sort homes"><option value="new">Newest</option><option value="price">Price, low to high</option><option value="rate">Rate per gaj, low to high</option><option value="size">Size, large to small</option></select></div>
-      <ol class="results" id="h-list"></ol>
-      <button class="linkbtn" id="h-more" hidden></button>
-      <div class="k">Before you buy</div>
-      <details><summary>Upcoming projects</summary><div id="h-projects"></div></details>
-      <details><summary>Government notices and rules</summary><div id="h-notices"></div></details>
-      <details><summary>Illegal plotting cases by area</summary><div id="h-cases"></div></details>
-      <p class="fine">Projects, notices and cases checked on <span id="news-made">…</span>.</p>
-      <details id="h-areas"><summary>Plot prices by area</summary><div id="h-areas-body"></div></details>
-      <details id="h-rates"><summary>Government circle rates</summary><input id="h-rates-q" type="search" placeholder="Area or road" aria-label="Search government circle rates"><div id="h-rates-out"></div><p class="fine">Lowest value the government accepts for stamp duty. Dehradun district list of 5 October 2025, converted from rupees per sq m. <a href="https://registration.uk.gov.in/document-category/dehradun-district/" target="_blank" rel="noopener">Official PDFs</a></p></details>
-      <p class="fine"><span id="homes-n"></span> homes from Magicbricks and from dealers’ YouTube videos of the last 45 days. ~ means we multiplied the stated rate by the stated size. No phone numbers are kept here: open the video or listing to contact the seller.</p>
+  <div class="scroll" data-side="layers" hidden>
+    <div class="main">
+      <p class="fine">Layers only draw on the map. They never hide a property.</p>
+      <div class="seg" id="base"></div>
+      <div class="line"><label for="strength">Layer strength</label><input type="range" id="strength" min="20" max="100" value="65"><button class="link" id="layers-off">Turn all off</button></div>
     </div>
-    <div class="search">
-      <input id="q" type="search" placeholder="Search a society, developer or area" autocomplete="off" aria-label="Search societies">
-      <kbd>/</kbd>
-      <ol id="q-results" hidden></ol>
-    </div>
-    <div class="row-between">
-      <div class="seg" id="f-mode"><button data-m="buy">Buy</button><button data-m="rent">Rent</button></div>
-      <button class="preset" id="preset-example">Load an example</button>
-    </div>
-    <div class="pill" id="q-pill" hidden></div>
-
-    <section>
-      <div class="k">Type</div>
-      <div class="tiles" id="f-kind"></div>
-    </section>
-    <section>
-      <div class="k">BHK</div>
-      <div class="chips" id="f-bhk"></div>
-    </section>
-    <section id="s-room">
-      <div class="k row">Smallest bedroom <span class="seg small" id="f-room-mode"><button data-r="off">Any</button><button data-r="area">Area</button></span></div>
-      <div id="f-area">
-        <div class="k row"><span class="seg small" id="f-area-unit"><button data-u="gaj">Gaj</button><button data-u="sqft">Sq ft</button></span><span class="val" id="v-area"></span></div>
-        <input type="range" id="f-area-range" min="8" max="30" step="0.25" value="15.3">
-      </div>
-      <div class="hint" id="room-hint">Every bedroom must clear it.</div>
-      <label class="sw"><input type="checkbox" id="f-est" checked> Include "probably fits" (estimated from unit size)</label>
-    </section>
-    <section>
-      <div class="k row">Home size <span class="val" id="v-size">Any</span></div>
-      <div id="f-size"></div>
-    </section>
-    <section>
-      <div class="k row"><span id="l-price">Budget</span> <span class="val" id="v-price">Any</span></div>
-      <div id="f-price"></div>
-    </section>
-    <section>
-      <div class="k">Amenities</div>
-      <div class="chips" id="f-amen"></div>
-      <div class="more" id="amen-more" hidden>
-        <input type="search" id="amen-q" placeholder="Find an amenity" aria-label="Find an amenity">
-        <div class="checklist" id="amen-list"></div>
-      </div>
-    </section>
-    <section>
-      <div class="k">Nearby</div>
-      <div class="chips" id="f-near"></div>
-    </section>
-    <section>
-      <label class="sw"><input type="checkbox" id="f-ready"> Ready to move only</label>
-    </section>
-    <section class="mylist">
-      <div class="k row">My list <span class="val" id="v-list">empty</span></div>
-      <div class="row-gap">
-        <label class="sw"><input type="checkbox" id="f-only"> Show only my list</label>
-        <button class="linkbtn" id="btn-paste">Paste names</button>
-        <button class="linkbtn" id="btn-share">Share list</button>
-      </div>
-    </section>
-
-    <div class="count">
-      <div class="k">Matching societies</div>
-      <div class="n" id="count">0</div>
-      <div class="sub" id="count-sub"></div>
-    </div>
-    <div class="k row">Results <select id="f-sort" aria-label="Sort results">
-      <option value="best">Best match</option><option value="score">Flat Finder score</option><option value="rating">Resident rating</option>
-      <option value="price">Price, low to high</option><option value="listings">Most listings</option></select></div>
-    <div id="results"></div>
-
-    <div class="downloads">
-      <div class="k">Download</div>
-      <button class="dl" id="dl-results"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg><span><b>These results</b><small>CSV of what your filters match</small></span></button>
-      <a class="dl" id="dl-all" download><svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h16M4 20h10"/></svg><span><b>All societies</b><small>Every society, prices, ratings, links</small></span></a>
-      <a class="dl" id="dl-units" download><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/></svg><span><b>Unit types and bedrooms</b><small>Every unit with room sizes and sources</small></span></a>
-    </div>
-    <p class="fine about" id="about-prices"></p>
-  </aside>
-
-  <aside class="panel right" id="log">
-    <div class="k row">Research log <span class="row-gap"><span class="val" id="log-mode">replay</span><button class="iconbtn" id="log-close" aria-label="Hide research log" title="Hide">×</button></span></div>
-    <div class="feed" id="feed"></div>
-  </aside>
-
-  <article class="card" id="card" hidden></article>
-  <div class="land-key" id="land-key" hidden></div>
-
-  <div class="controls">
-    <div class="layers" id="layers">
-      <div class="layer-menu">
-        <button data-mode="night"><i class="sw-night"></i>Night</button>
-        <button data-mode="streets"><i class="sw-streets"></i>Dark map</button>
-        <button data-mode="light"><i class="sw-light"></i>Day map</button>
-        <div class="hl">
-          <label class="sw"><input type="checkbox" id="hl-glow"> Glow</label>
-          <label class="sw"><input type="checkbox" id="hl-bounds"> Boundaries</label>
-          <label class="sw"><input type="checkbox" id="hl-labels"> Names</label>
-        </div>
-        <div class="hl" id="land-menu"><div class="k">Government and land maps</div>
-          <button data-land="plan2041">Master plan 2041 (draft)</button><button data-land="plan2031">Doon Valley plan 2031</button><button data-land="height">Height of the land</button><button data-land="flood">River and flood hint</button>
-          <label class="sw"><input type="checkbox" id="land-forest"> Forest, parks, military</label>
-          <label class="sw"><input type="checkbox" id="land-river"> Rivers and streams</label>
-          <label class="sw"><input type="checkbox" id="land-projects"> Upcoming projects</label>
-          <label class="sw"><input type="checkbox" id="land-cases"> Illegal plotting cases (MDDA)</label>
-          <label class="op">Strength <input type="range" id="land-op" min="20" max="100" value="70"></label>
-        </div>
-      </div>
-      <button id="layers-btn" class="layers-btn" title="Map style and government maps" aria-label="Map style and government maps"><svg viewBox="0 0 24 24" width="16" height="16"><path d="m12 3 9 5-9 5-9-5z M3 13l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
-    </div>
-    <button id="ctl-locate" title="Show my location" aria-label="Show my location"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" stroke="currentColor" stroke-width="1.8"/></svg></button>
-    <button id="ctl-home" title="Show the whole city" aria-label="Show the whole city"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
-    <button id="ctl-tilt" title="Switch between flat and 3D" aria-label="Switch between flat and 3D">2D</button>
-    <div class="zoom">
-      <button id="ctl-in" title="Zoom in" aria-label="Zoom in">+</button>
-      <button id="ctl-out" title="Zoom out" aria-label="Zoom out">−</button>
-    </div>
+    <div id="layers"></div>
   </div>
 
-  <div class="modal" id="onboard" hidden>
-    <div class="sheet">
-      <div class="steps" id="ob-steps"></div>
-      <div class="ob-body" id="ob-body"></div>
-      <div class="row-between"><button class="linkbtn" id="ob-skip">Skip</button><span class="row-gap"><button class="ghost" id="ob-back">Back</button><button class="primary" id="ob-next">Next</button></span></div>
+  <div class="scroll" data-side="facts" hidden>
+    <div class="main">
+      <h3>Government circle rate</h3>
+      <input id="rate-q" type="search" placeholder="Area or road" aria-label="Search circle rates"><div id="rates"></div>
+      <p class="fine">Dehradun district list, 5 October 2025. <a href="https://registration.uk.gov.in/document-category/dehradun-district/" target="_blank" rel="noopener">Registration department</a></p>
+      <a href="https://ukrera.uk.gov.in/" target="_blank" rel="noopener">Check a project on UK RERA</a>
     </div>
+    <details><summary>Upcoming projects</summary><div class="in" id="projects"></div></details>
+    <details><summary>Government notices</summary><div class="in" id="notices"></div></details>
   </div>
+</aside>
 
-  <div class="modal" id="paste" hidden>
-    <div class="sheet">
-      <h3>Add societies to my list</h3>
-      <p class="fine">Paste names, one per line or separated by commas. We match each to the closest society.</p>
-      <textarea id="paste-text" rows="7" placeholder="One society name per line"></textarea>
-      <div class="fine" id="paste-result"></div>
-      <div class="row-between"><button class="linkbtn" id="paste-clear">Clear my list</button><span class="row-gap"><button class="ghost" id="paste-cancel">Close</button><button class="primary" id="paste-add">Add to my list</button></span></div>
-    </div>
-  </div>
+<main id="map" aria-label="Map"></main>
+<div id="quick" class="quick" role="group" aria-label="Quick map layers"></div>
+<div id="legend" class="legend"></div>
 
-  <div class="toast" id="toast" hidden></div>
-  <div class="note" id="note"></div>
+<section id="results" aria-label="Matching properties">
+  <header>
+    <div class="seg" id="tabs"></div>
+    <div class="row"><h2><span id="count">…</span> <span id="count-word">properties</span></h2><button class="link" id="reset" hidden>Clear all filters</button></div>
+    <div class="applied" id="applied" aria-label="Filters in use"></div>
+    <div class="row" id="tools"><select id="sort" aria-label="Sort results"></select><select id="group" aria-label="Group results"><option value="none">No groups</option><option value="src">Group: where listed</option><option value="loc">Group: location</option><option value="area">Group: area</option></select></div>
+    <details id="rank"><summary><span id="s-prefs"></span><b>Change</b></summary>
+      <p class="fine">This only changes the order. To leave homes out, use the filters on the left.</p>
+      <div id="prefs"></div>
+      <div class="line"><label for="size">Homes to show</label><select id="size"><option>10</option><option>20</option><option>40</option></select><button class="link" id="prefs-reset">Reset</button></div>
+      <p class="fine" id="best-note"></p>
+    </details>
+    <label class="tick" id="inview-row"><input type="checkbox" id="inview"><span>Only what the map shows now</span></label>
+    <div class="line" id="acres-row"><label for="acres">Fitting land of at least</label><select id="acres"><option value="10">10 acres</option><option value="25">25 acres</option><option value="50">50 acres</option><option value="100">100 acres</option><option value="250">250 acres</option></select></div>
+    <div id="spot" hidden></div>
+  </header>
+  <div class="scroll" id="list"></div>
+  <article class="detail" id="detail" hidden></article>
+</section>
+
+<dialog id="own"><form method="dialog">
+  <h2>Add a property you found</h2><p class="fine">From Facebook, Instagram, WhatsApp, 99acres or anywhere. Saved only in this browser.</p>
+  <label>Link<input name="url" type="url" required placeholder="https://…"></label>
+  <div class="two"><label>Type<select name="kind"><option value="plot">Plot</option><option value="house">House or villa</option><option value="flat">Flat</option><option value="floor">Builder floor</option><option value="farm">Farm land</option></select></label><label>Area<input name="area" list="area-list" placeholder="Thano"></label></div>
+  <div class="two"><label>Price, lakh<input name="lakh" type="number" min="0" step="any"></label><label>Size, gaj<input name="gaj" type="number" min="0" step="any"></label></div>
+  <label>Map pin, if the seller sent one<input name="at" placeholder="30.2385, 78.2089 or a full Google Maps link"></label>
+  <label>Note<input name="note" maxlength="140"></label>
+  <p class="bad" id="own-error" role="alert"></p>
+  <div class="row"><button value="cancel" formnovalidate class="ghost">Cancel</button><button value="ok" class="solid">Add property</button></div>
+</form><datalist id="area-list"></datalist></dialog>
+<dialog id="pin"><form method="dialog">
+  <h2>Set the exact place</h2><p class="fine" id="pin-name"></p>
+  <label>Point from the seller or Google Maps<input name="at" placeholder="30.2385, 78.2089 or a full Google Maps link" autocomplete="off"></label>
+  <p class="fine">In Google Maps, right-click the place and copy the two numbers. Saved only in this browser.</p>
+  <p class="bad" id="pin-error" role="alert"></p>
+  <div class="row"><button value="cancel" formnovalidate class="ghost">Cancel</button><button value="clear" formnovalidate class="link">Remove my point</button><button value="ok" class="solid">Set the place</button></div>
+</form></dialog>
+<div id="toast" role="status" hidden></div>
 </body>
 </html>
