@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULTS, evidence, fails, grouped, ownFind, prepare, ring, search, shortlist, spots } from './logic.js';
+
+const D = { places: { a: { elev: 950, steep: 2, low: 40, green: 0, river: 200, trees: 900, slope: 2, hills: 9, over: 10 } }, plot_rates: {}, circle: {} };
+const home = (o) => prepare({ id: 'x', src: 'mb', kind: 'plot', deal: 'buy', loc: 'area', lat: 30.3, lng: 78, price: 2e6, plot: 900, area: 'Thano', date: '2026-12-20', ...o }, D);
+const now = new Date('2026-12-31').getTime(), miss = (h, c) => fails(h, { ...DEFAULTS, ...c }, now);
+
+describe('matching', () => {
+  it('passes a plain plot and fails a home with no price once a budget is set', () => {
+    expect(miss(home())).toEqual([]);
+    expect(miss(home({ price: null }), { max: 3e6 })).toEqual(['price']);
+  });
+  it('shows a home when any site that lists it is ticked', () => {
+    const h = home({ also: { rei: 'https://x' } });
+    expect(miss(h, { src: ['rei'] })).toEqual([]);
+    expect(miss(h, { src: ['yt'] })).toEqual(['src']);
+  });
+  it('hides one YouTube channel only', () => {
+    expect(miss(home({ src: 'yt', dealer: 'A' }), { channelsOff: ['A'] })).toEqual(['channel']);
+    expect(miss(home({ src: 'yt', dealer: 'B' }), { channelsOff: ['A'] })).toEqual([]);
+  });
+  it('hides known problems but keeps homes nobody could check', () => {
+    expect(miss(home({ g: 'a' }), { avoid: ['low'] })).toEqual(['avoid']);
+    expect(miss(home(), { avoid: ['low'] })).toEqual([]);
+  });
+  it('drops undated homes when an age is set', () => expect(miss(home({ date: undefined }), { days: 45 })).toEqual(['days']));
+});
+describe('price checks', () => {
+  it('questions a plot cheaper than the government’s lowest rate, and only then', () => {
+    const d = { ...D, circle: { Thano: [23000, 30000, 2] } }, at = (rate) => prepare({ id: 'x', src: 'mb', kind: 'plot', deal: 'buy', loc: 'area', area: 'Thano', rate }, d).ask;
+    expect(at(17000)[0]).toMatch(/circle rate/);
+    expect(at(23000)).toEqual([]);
+  });
+});
+describe('views', () => {
+  it('keeps the seller’s words apart from what the ground suggests', () => {
+    const e = evidence({ says: ['river'], around: D.places.a });
+    expect(e.find((x) => x.k === 'river')).toMatchObject({ said: true, land: true });
+    expect(e.find((x) => x.k === 'hills')).toMatchObject({ said: false, land: true });
+  });
+  it('can ask for the seller’s word only', () => {
+    expect(miss(home({ g: 'a' }), { setting: ['river'], said: true })).toEqual(['setting']);
+    expect(miss(home({ g: 'a' }), { setting: ['river'] })).toEqual([]);
+  });
+});
+describe('counts, groups and map', () => {
+  const items = [home({ id: '1' }), home({ id: '2', loc: 'pin', lat: 30.31 }), home({ id: '3', src: 'yt', dealer: 'A' }), home({ id: '4', loc: 'none', lat: undefined })];
+  it('counts what a choice would show, even while it is off', () => {
+    const { list, n } = search(items, { ...DEFAULTS, loc: ['pin'] }, new Set(), now);
+    expect(list.map((h) => h.id)).toEqual(['2']);
+    expect(n.loc).toEqual({ area: 2, pin: 1, none: 1 });
+  });
+  it('leaves out homes you hid', () => expect(search(items, DEFAULTS, new Set(['1']), now).list).toHaveLength(3));
+  it('groups by source with social media named', () => expect(grouped(items, 'src').map((g) => [g.key, g.under])).toEqual([['mb', 'Property sites'], ['yt', 'Social media']]));
+  it('draws dots only where the place is known', () => {
+    const s = spots(items);
+    expect(s.dots).toHaveLength(1);
+    expect(s.areas[0].ids).toEqual(['1', '3']);
+  });
+  it('closes the circle', () => { const r = ring(30.3, 78, 700); expect(r[0]).toEqual(r.at(-1)); });
+});
+describe('your own finds', () => {
+  it('sorts links by site and reads a map point', () => expect(ownFind({ url: 'https://www.facebook.com/marketplace/item/1', at: '30.2385, 78.2089', kind: 'plot', lakh: '20', gaj: '100' }, {}).home).toMatchObject({ src: 'fb', loc: 'pin', price: 2e6, rate: 20000 }));
+  it('refuses script links, look-alike hosts and far points', () => {
+    expect(ownFind({ url: 'javascript:alert(1)' }, {}).error).toBeTruthy();
+    expect(ownFind({ url: 'https://notfacebook.com/x', kind: 'plot' }, {}).home.src).toBe('my');
+    expect(ownFind({ url: 'https://a.b', at: '12.97123, 77.59123' }, {}).error).toBeTruthy();
+  });
+});
+
+describe('shortlist', () => {
+  const run = (hs, weight, o = {}) => shortlist(hs, { weight, km: 10, size: 20, ...o }, now).pick;
+  it('puts a known place above an area-only one, with the reason', () => {
+    const p = run([home({ id: 'a' }), home({ id: 'b', loc: 'building', society: 'X' })], { known: 2 });
+    expect(p.map((x) => x.h.id)).toEqual(['b', 'a']);
+    expect(p[0].good).toEqual(['Society on the map']);
+    expect(p[1].bad).toEqual(['Only the area is known']);
+  });
+  it('drops homes that miss a must-have, or where nobody can tell', () => {
+    expect(run([home({ g: 'a' }), home({ by: 'owner' })], { safe: 3 })).toEqual([]);
+    expect(run([home({ by: 'owner' }), home({ by: 'agent' }), home()], { owner: 3 })).toHaveLength(1);
+  });
+  it('says what it could not check instead of guessing', () => expect(run([home()], { safe: 2 })[0].unknown).toEqual(['Safe, simple land']));
+  it('never picks homes with no place, no price or an odd price', () => expect(run([home({ loc: 'none' }), home({ price: null }), home({ odd: 1 })], { known: 1 })).toEqual([]));
+  it('distrusts a rate far under the usual one', () => {
+    const cheap = { ...home({ rate: 9000 }), usual: 25000 }, fair = { ...home({ rate: 22000 }), usual: 25000 };
+    expect(run([cheap, fair], { price: 2 }).map((x) => x.score)).toEqual([100, 0]);
+  });
+  it('takes at most three from one area and keeps to the length asked', () => {
+    const many = Array.from({ length: 9 }, (_, i) => home({ id: `${i}`, area: i < 6 ? 'Thano' : `A${i}` }));
+    expect(run(many, { known: 1 })).toHaveLength(6);
+    expect(run(many, { known: 1 }, { size: 4 })).toHaveLength(4);
+  });
+  it('takes at most two from one society', () => expect(run([1, 2, 3].map((i) => home({ id: `${i}`, society: 'Green Park' })), { known: 1 })).toHaveLength(2));
+  it('judges price only with enough plots and not along a whole road', () => {
+    const at = (n, wide) => prepare({ id: 'x', kind: 'plot', deal: 'buy', area: 'Thano', rate: 20000 }, { ...D, plot_rates: { Thano: [n, 25000] }, wide }).usual;
+    expect([at(7), at(8), at(8, ['Thano'])]).toEqual([null, 25000, null]);
+  });
+  it('uses the distance you set', () => {
+    expect(run([home({ km: 15 })], { city: 3 })).toEqual([]);
+    expect(run([home({ km: 15 })], { city: 3 }, { km: 15 })).toHaveLength(1);
+  });
+});

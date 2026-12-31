@@ -31,6 +31,23 @@ The **Houses and plots** view covers about 30 km around Dehradun, including the 
 
 Click any spot for its land report. It is a first check, not legal advice.
 
+## The finder page
+
+`web/index.html` is the Dehradun Property Finder: filters and map layers on the left, map in the middle, matching homes on the right. The older society map is `classic.html`, and old links with `?open`, `?list`, `?city` or `?view` still go there.
+
+- **Sources**: Magicbricks, Square Yards, RealEstateIndia and dealers' YouTube videos. 99acres, Housing.com and Makaan refuse automated reading, and Facebook and Instagram need a login, so a visitor adds those links by hand (kept in their browser only).
+- **Location** is graded from evidence, not from the portal's word: society known, seller's own pin, name only, area only, none. The rules are at the top of `pipeline/build_finder.py`. Known wrong points are listed with their source in `data/dehradun-place-fixes.json`.
+- **Best** ranks homes by the priorities set on the left (`shortlist` in `web/src/finder/logic.js`). Must-haves drop a home that fails or cannot be checked; anything unknown is said, not guessed.
+- **Views** come from the seller's words, or are suggested by the land (marked "?").
+
+```bash
+cd pipeline
+python portal_crawl.py squareyards && python portal_crawl.py realestateindia   # delete their cache folders first for new listings
+python osm_extra.py
+uv run --with numpy --with pyproj --with pillow python steep_layer.py
+uv run --with numpy --with pyproj --with scipy python build_finder.py [youtube details.jsonl]   # after build_homes.py
+```
+
 ## Refresh the Dehradun data and publish
 
 ```bash

@@ -1,0 +1,397 @@
+{
+ "note": "Areas from dehradun-retreat-v5.jsx. Position and group corrected; its heights, scores, flood and legal claims are not used, only shown for comparison. Outside our map and left out: Kanatal, Chamba, Chhutmalpur, Raiwala, Shivpuri, Kaudiyala.",
+ "zones": [
+  {
+   "id": "landour",
+   "name": "Landour",
+   "group": "Mussoorie hills",
+   "at": [
+    30.459,
+    78.099
+   ],
+   "notes": {
+    "height": 2100,
+    "price": "₹1.5Cr+/bigha",
+    "group": "Mussoorie Hills"
+   }
+  },
+  {
+   "id": "barlowganj",
+   "name": "Barlowganj",
+   "group": "Mussoorie hills",
+   "at": [
+    30.4401,
+    78.0881
+   ],
+   "notes": {
+    "height": 1800,
+    "price": "₹80L–3Cr/plot",
+    "group": "Mussoorie Hills"
+   }
+  },
+  {
+   "id": "hathipaon",
+   "name": "Hathipaon / Clouds End",
+   "group": "Mussoorie hills",
+   "at": [
+    30.46,
+    78.03
+   ],
+   "notes": {
+    "height": 2100,
+    "price": "₹60L–2Cr/plot",
+    "group": "Mussoorie Hills"
+   }
+  },
+  {
+   "id": "jabarkhet",
+   "name": "Jabarkhet / Bataghat",
+   "group": "Mussoorie hills",
+   "at": [
+    30.4541,
+    78.1109
+   ],
+   "notes": {
+    "height": 1900,
+    "price": "₹50L–1.5Cr/plot",
+    "group": "Mussoorie Hills"
+   }
+  },
+  {
+   "id": "dhanaulti",
+   "name": "Dhanaulti",
+   "group": "Mussoorie hills",
+   "at": [
+    30.427,
+    78.243
+   ],
+   "notes": {
+    "height": 2286,
+    "price": "₹15L–4Cr/plot",
+    "group": "Mussoorie Hills"
+   }
+  },
+  {
+   "id": "mussoorie_road",
+   "name": "Mussoorie Road / Galogi",
+   "group": "Northern foothills",
+   "at": [
+    30.4135,
+    78.079
+   ],
+   "notes": {
+    "height": 720,
+    "price": "₹45K–90K/gaj",
+    "group": "Doon Hills North"
+   }
+  },
+  {
+   "id": "rajpur",
+   "name": "Rajpur Road / Kishanpur",
+   "group": "Northern foothills",
+   "at": [
+    30.3875,
+    78.0923
+   ],
+   "notes": {
+    "height": 580,
+    "price": "₹80K–2L+/gaj",
+    "group": "Doon Hills North"
+   }
+  },
+  {
+   "id": "malsi",
+   "name": "Malsi / FRI Belt",
+   "group": "Northern foothills",
+   "at": [
+    30.3813,
+    78.0669
+   ],
+   "notes": {
+    "height": 650,
+    "price": "₹50K–1.1L/gaj",
+    "group": "Doon Hills North"
+   }
+  },
+  {
+   "id": "sahastradhara",
+   "name": "Sahastradhara Road / IT Park",
+   "group": "Northern foothills",
+   "at": [
+    30.3853,
+    78.1298
+   ],
+   "notes": {
+    "height": 510,
+    "price": "₹40K–70K/gaj",
+    "group": "Doon Hills North"
+   }
+  },
+  {
+   "id": "kandoli",
+   "name": "Kandoli / Chidowali",
+   "group": "Northern foothills",
+   "at": [
+    30.3425,
+    78.0697
+   ],
+   "notes": {
+    "height": 540,
+    "price": "₹35K–65K/gaj",
+    "group": "Doon Hills North"
+   }
+  },
+  {
+   "id": "raipur",
+   "name": "Raipur / Ordinance Estate",
+   "group": "City and east edge",
+   "at": [
+    30.3099,
+    78.0949
+   ],
+   "notes": {
+    "height": 430,
+    "price": "₹30K–55K/gaj",
+    "group": "Dehradun City"
+   }
+  },
+  {
+   "id": "salan_gaon",
+   "name": "Salan Gaon / Maldevta Road",
+   "group": "City and east edge",
+   "at": [
+    30.3442,
+    78.1238
+   ],
+   "notes": {
+    "height": 440,
+    "price": "₹20L–35L/125sqyd",
+    "group": "Dehradun City"
+   }
+  },
+  {
+   "id": "harrawala",
+   "name": "Harrawala / Kansrao Edge",
+   "group": "City and east edge",
+   "at": [
+    30.2602,
+    78.0972
+   ],
+   "notes": {
+    "height": 340,
+    "price": "₹10K–25K/gaj",
+    "group": "Doon Valley East"
+   }
+  },
+  {
+   "id": "shimla_bypass",
+   "name": "Shimla Bypass / Badowala",
+   "group": "West valley",
+   "at": [
+    30.3007,
+    77.9449
+   ],
+   "notes": {
+    "height": 415,
+    "price": "₹14K–30K/gaj",
+    "group": "Dehradun City"
+   }
+  },
+  {
+   "id": "pondha",
+   "name": "Pondha / UPES Road",
+   "group": "West valley",
+   "at": [
+    30.3708,
+    77.9396
+   ],
+   "notes": {
+    "height": 405,
+    "price": "₹25K–45K/gaj",
+    "group": "Dehradun City"
+   }
+  },
+  {
+   "id": "premnagar",
+   "name": "Prem Nagar / Chakrata Road",
+   "group": "West valley",
+   "at": [
+    30.3339,
+    77.9581
+   ],
+   "notes": {
+    "height": 390,
+    "price": "₹18K–35K/gaj",
+    "group": "Dehradun City"
+   }
+  },
+  {
+   "id": "dhaulas",
+   "name": "Dhaulas / Bhauwala / Selaqui",
+   "group": "West valley",
+   "at": [
+    30.3736,
+    77.9953
+   ],
+   "notes": {
+    "height": 380,
+    "price": "₹12K–28K/gaj",
+    "group": "Doon Valley East"
+   }
+  },
+  {
+   "id": "suddhowala",
+   "name": "Suddhowala / Jhajra / Aamwala",
+   "group": "West valley",
+   "at": [
+    30.345,
+    77.9375
+   ],
+   "notes": {
+    "height": 390,
+    "price": "₹18K–38K/gaj",
+    "group": "Dehradun–Rishikesh"
+   }
+  },
+  {
+   "id": "chharba",
+   "name": "Chharba / Sabhawala",
+   "group": "West valley",
+   "at": [
+    30.3677,
+    77.7757
+   ],
+   "notes": {
+    "height": 400,
+    "price": "₹12K–28K/gaj",
+    "group": "Dehradun–Rishikesh"
+   }
+  },
+  {
+   "id": "sahaspur",
+   "name": "Sahaspur / Bhogpur",
+   "group": "West valley",
+   "at": [
+    30.3926,
+    77.8104
+   ],
+   "notes": {
+    "height": 410,
+    "price": "₹16K–40K/gaj",
+    "group": "Doon Valley East"
+   }
+  },
+  {
+   "id": "vikasnagar",
+   "name": "Vikasnagar / Dhakrani",
+   "group": "West valley",
+   "at": [
+    30.469,
+    77.774
+   ],
+   "notes": {
+    "height": 560,
+    "price": "₹8K–22K/gaj",
+    "group": "West Chakrata"
+   }
+  },
+  {
+   "id": "herbertpur",
+   "name": "Herbertpur / Dharmawala",
+   "group": "West valley",
+   "at": [
+    30.441,
+    77.736
+   ],
+   "notes": {
+    "height": 420,
+    "price": "₹8K–20K/gaj",
+    "group": "West Chakrata"
+   }
+  },
+  {
+   "id": "thano",
+   "name": "Thano / Suryadhar Lake",
+   "group": "East valley and airport",
+   "at": [
+    30.2385,
+    78.2089
+   ],
+   "notes": {
+    "height": 620,
+    "price": "₹18K–50K/gaj",
+    "group": "Doon Valley East"
+   }
+  },
+  {
+   "id": "ranipokhri",
+   "name": "Ranipokhri / Majri Grant",
+   "group": "East valley and airport",
+   "at": [
+    30.184,
+    78.2101
+   ],
+   "notes": {
+    "height": 360,
+    "price": "₹22K–45K/gaj",
+    "group": "Doon Valley East"
+   }
+  },
+  {
+   "id": "doiwala",
+   "name": "Doiwala / Kheri Grant",
+   "group": "East valley and airport",
+   "at": [
+    30.176,
+    78.124
+   ],
+   "notes": {
+    "height": 340,
+    "price": "₹8K–22K/gaj",
+    "group": "Dehradun–Rishikesh"
+   }
+  },
+  {
+   "id": "narendra_nagar",
+   "name": "Narendra Nagar / Aagrakhal",
+   "group": "Rishikesh side",
+   "at": [
+    30.1603,
+    78.2861
+   ],
+   "notes": {
+    "height": 1100,
+    "price": "₹30K–80K/gaj",
+    "group": "Near Rishikesh"
+   }
+  },
+  {
+   "id": "shyampur",
+   "name": "Shyampur / Garhi Rishikesh",
+   "group": "Rishikesh side",
+   "at": [
+    30.0619,
+    78.2148
+   ],
+   "notes": {
+    "height": 330,
+    "price": "₹20K–38K/gaj",
+    "group": "Near Rishikesh"
+   }
+  },
+  {
+   "id": "tapovan",
+   "name": "Tapovan / Neelkanth Road",
+   "group": "Rishikesh side",
+   "at": [
+    30.1267,
+    78.3245
+   ],
+   "notes": {
+    "height": 380,
+    "price": "₹20K–60K/gaj",
+    "group": "Near Rishikesh"
+   }
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "note": "Magicbricks and Square Yards put some localities on a default point (the city centre or the middle of Mussoorie). Checked on 31 December 2026 against OpenStreetMap place names and Nominatim.",
+ "points": {
+  "Harrawala": [30.2602, 78.0972, "OpenStreetMap: Harrawala railway station"],
+  "Raipur": [30.3099, 78.0949, "OpenStreetMap: Raipur village"],
+  "Harbanswala": [30.3114, 77.9915, "OpenStreetMap: Harbanswala"],
+  "Nakraunda": [30.2532, 78.1124, "OpenStreetMap: Nakraunda"],
+  "Bidholi": [30.3904, 77.9675, "OpenStreetMap: Bidholi"],
+  "Barlowganj": [30.4401, 78.0881, "OpenStreetMap: Barlowganj"],
+  "Charleville": [30.4672, 78.0583, "OpenStreetMap: Charleville"],
+  "Langha Road": [30.4060, 77.7941, "OpenStreetMap: Langha Road stop, Sahaspur"],
+  "Maldevta Farms": [30.3442, 78.1238, "OpenStreetMap: Maldevta"],
+  "Ladpur": [30.3156, 78.0783, "one owner's pin on Square Yards"]
+ },
+ "same_as": {"Kuanwala": "Kuwan Wala", "Shewla Kalan": "Sewla Kalan", "Hathibarkala Salawala": "Hathibarkala Salwala", "Mohabewala Industrial Area": "Mohabbewala"},
+ "unplaced": ["Haripur", "Dandipur", "Sunderwala", "Sahranpur Highway"],
+ "wide": {
+  "Sahastradhara Road": [30.355, 78.098, 4500], "Rajpur Road": [30.357, 78.066, 4500], "Shimla Bypass Road": [30.312, 77.965, 5000], "Canal Road": [30.366, 78.075, 2500],
+  "Mussoorie Road": [30.405, 78.080, 4000], "Mussoorie Road Mussoorie": [30.42, 78.08, 3500], "Maldevta Road": [30.334, 78.115, 3500], "Saharanpur Road": [30.29, 78.0, 4500], "Haridwar Road": [30.275, 78.075, 6000],
+  "Haridwar Dehradun Road": [30.275, 78.075, 6000], "Haridwar Bypass Road": [30.286, 78.045, 3000], "Mussoorie": [30.455, 78.074, 4000], "Hathipaon": [30.455, 78.074, 4000], "Landour Bazar": [30.455, 78.074, 4000],
+  "Jharipani": [30.455, 78.074, 4000], "Chaman Estate": [30.455, 78.074, 4000], "Park Estate": [30.455, 78.074, 4000], "Dhauntuly": [30.455, 78.074, 4000], "Rishikesh": [30.09, 78.28, 5000]
+ }
+}

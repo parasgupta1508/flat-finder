@@ -1,0 +1,188 @@
+// What matches, how sure we are where it is, and how results are grouped. No page access here.
+import { gajOf, questions, casesNear } from '../homes.js';
+
+export const LOC = {
+  building: { name: 'Building or society known', short: 'Society known', tip: 'Its own map point', color: '#0b7a4b' },
+  pin: { name: 'Seller’s own map pin', short: 'Seller’s pin', tip: 'A point of its own, unchecked', color: '#1769c2' },
+  named: { name: 'Society named, not on our map', short: 'Name only', tip: 'Search the name', color: '#b3690a' },
+  area: { name: 'Only the area is known', short: 'Area only', tip: 'Exact place not known', color: '#7b6a9c' },
+  none: { name: 'No usable location', short: 'No location', tip: 'Not on the map', color: '#7d8590' },
+};
+export const SOURCES = {
+  mb: { name: 'Magicbricks', group: 'sites', color: '#c0392b' }, sy: { name: 'Square Yards', group: 'sites', color: '#a8670a' }, rei: { name: 'RealEstateIndia', group: 'sites', color: '#2867a8' },
+  yt: { name: 'YouTube dealers', group: 'social', color: '#d11f1f' }, fb: { name: 'Facebook (added by you)', group: 'social', color: '#2b5fc4' }, ig: { name: 'Instagram (added by you)', group: 'social', color: '#a83a87' },
+  my: { name: 'Other links you added', group: 'mine', color: '#4d5a66' },
+};
+export const GROUPS = { sites: 'Property sites', social: 'Social media', mine: 'Your own finds' };
+export const SETTINGS = {
+  river: { name: 'River', land: (g) => g.river <= 400, why: (g) => `river about ${g.river} m away` },
+  hills: { name: 'Hills', land: (g) => g.hills >= 8, why: (g) => `hills rise ${Math.round(g.hills)}° above the horizon` },
+  forest: { name: 'Forest edge', land: (g) => g.trees <= 250 && g.green < 50, why: (g) => `trees about ${g.trees} m away` },
+  high: { name: 'High ground', land: (g) => g.over >= 40, why: (g) => `about ${g.over} m above the low land nearby` },
+  cool: { name: 'Above 900 m', land: (g) => g.elev >= 900, why: (g) => `${g.elev.toLocaleString('en-IN')} m high` },
+  park: { name: 'Park or garden', land: null },
+};
+export const CHECKS = {
+  low: { name: 'Low ground by a river', src: 'our estimate', bad: (g) => g.low > 15 },
+  green: { name: 'Forest, park or military land', src: 'OpenStreetMap', bad: (g) => g.green > 15 },
+  steep: { name: 'Steep ground', src: 'Copernicus', bad: (g) => g.steep > 30 },
+  plan: { name: 'Mostly not residential in the plan', src: 'MDDA', bad: (g) => g.home != null && g.home < 50 },
+};
+export const DEFAULTS = { mode: 'buy', kinds: ['house', 'plot', 'flat', 'floor', 'farm'], bhk: [], min: null, max: null, minGaj: null, maxGaj: null, loc: ['building', 'pin', 'named', 'area', 'none'], src: Object.keys(SOURCES), channelsOff: [], by: '', days: 0, setting: [], said: false, avoid: [], cases: false, odd: false, q: '' };
+
+/** Evidence for a view or setting: what the seller wrote, and what the ground suggests. */
+export function evidence(h) {
+  const out = [];
+  for (const [k, s] of Object.entries(SETTINGS)) {
+    const said = !!h.says?.includes(k) || (k === 'river' && !!h.says?.includes('lake')), land = !!(h.around && s.land?.(h.around));
+    if (said || land) out.push({ k, name: s.name, said, land, why: land ? s.why(h.around) : '' });
+  }
+  return out;
+}
+export const problems = (h) => (h.around ? Object.keys(CHECKS).filter((k) => CHECKS[k].bad(h.around)) : []);
+
+/** Facts worked out once per home, so filtering stays quick. */
+export function prepare(h, D, cases = []) {
+  h.around = h.g ? D.places[h.g] : null;
+  h.ev = evidence(h);
+  h.prob = problems(h);
+  const m = h.deal === 'buy' && h.area && D.plot_rates[h.area.split(', ')[0]];
+  // too few plots, or a road many km long, give no fair idea of the usual rate
+  h.usual = m && m[0] >= 8 && !D.wide?.includes(h.area.split(', ')[0]) ? m[1] : null;
+  h.ask = questions(h, h.usual);
+  const cr = h.kind === 'plot' && h.deal === 'buy' && h.rate && h.area && D.circle[h.area.split(', ')[0]];
+  if (cr && h.rate < cr[0] * 0.9) h.ask.unshift(`The rate is below the government’s lowest circle rate here (₹${cr[0].toLocaleString('en-IN')} a gaj). Is the plot really in ${h.area.split(', ')[0]}?`);
+  h.cases = h.lat && !h.wide ? casesNear(cases, h.lat, h.lng).length : 0;
+  h.hay = [h.society, h.area, h.city, h.title, h.text, h.dealer, h.note].filter(Boolean).join(' ').toLowerCase();
+  return h;
+}
+
+const TESTS = {
+  mode: (h, c) => h.deal === c.mode,
+  kinds: (h, c) => !c.kinds.length || c.kinds.includes(h.kind),
+  bhk: (h, c) => !c.bhk.length || !['house', 'flat', 'floor'].includes(h.kind) || c.bhk.some((n) => (n === 5 ? h.bhk >= 5 : h.bhk === n)),
+  price: (h, c) => (!c.min && !c.max) || (!!h.price && (!c.min || h.price >= c.min) && (!c.max || h.price <= c.max)),
+  size: (h, c) => { if (!c.minGaj && !c.maxGaj) return true; const g = gajOf(h); return !!g && (!c.minGaj || g >= c.minGaj) && (!c.maxGaj || g <= c.maxGaj); },
+  loc: (h, c) => c.loc.includes(h.loc),
+  src: (h, c) => [h.src, ...Object.keys(h.also || {})].some((s) => c.src.includes(s)),
+  channel: (h, c) => h.src !== 'yt' || !c.channelsOff.includes(h.dealer),
+  by: (h, c) => !c.by || h.by === c.by,
+  days: (h, c, now) => !c.days || (!!h.date && (now - new Date(h.date)) / 864e5 <= c.days),
+  setting: (h, c) => !c.setting.length || c.setting.some((k) => h.ev.some((e) => e.k === k && (e.said || !c.said))),
+  avoid: (h, c) => !c.avoid.some((k) => h.prob.includes(k)),
+  cases: (h, c) => !c.cases || !h.cases,
+  odd: (h, c) => !c.odd || !h.odd,
+  q: (h, c) => !c.q || c.q.toLowerCase().split(/\s+/).every((w) => h.hay.includes(w)),
+};
+/** Names of the filters a home fails. Empty means it matches. */
+export const fails = (h, c, now = Date.now()) => Object.keys(TESTS).filter((k) => !TESTS[k](h, c, now));
+
+/** Matching homes, plus for each choice how many homes it would show if ticked. */
+export function search(items, c, hidden = new Set(), now = Date.now()) {
+  const list = [], n = { loc: {}, src: {}, setting: {}, avoid: {}, channel: {} }, add = (o, k) => (o[k] = (o[k] || 0) + 1);
+  for (const h of items) {
+    if (hidden.has(h.id)) continue;
+    const f = fails(h, c, now), only = (k) => !f.length || (f.length === 1 && f[0] === k);
+    if (!f.length) list.push(h);
+    if (only('loc')) add(n.loc, h.loc);
+    if (only('src')) for (const s of [h.src, ...Object.keys(h.also || {})]) add(n.src, s);
+    if (only('setting')) for (const e of h.ev) if (e.said || !c.said) add(n.setting, e.k);
+    if (only('avoid')) for (const p of h.prob) add(n.avoid, p);
+    if (h.src === 'yt' && h.dealer && f.every((k) => k === 'channel')) add(n.channel, h.dealer);
+  }
+  return { list, n };
+}
+
+const last = (v) => v ?? 1e15, sure = Object.keys(LOC);
+export const SORTS = {
+  new: ['Newest first', (a, b) => (b.date || '').localeCompare(a.date || '')],
+  sure: ['Surest location first', (a, b) => sure.indexOf(a.loc) - sure.indexOf(b.loc) || (b.date || '').localeCompare(a.date || '')],
+  price: ['Price, low to high', (a, b) => last(a.price) - last(b.price)],
+  rate: ['Rate per gaj, low to high', (a, b) => last(a.rate) - last(b.rate)],
+  size: ['Size, large to small', (a, b) => (gajOf(b) || 0) - (gajOf(a) || 0)],
+};
+/** Results in named groups: by where listed, by how sure the place is, or by area. */
+export function grouped(list, by) {
+  if (by === 'none') return [{ key: 'all', name: '', items: list }];
+  const key = { src: (h) => h.src, loc: (h) => h.loc, area: (h) => h.area?.split(', ')[0] || 'Area not stated' }[by];
+  const m = new Map();
+  for (const h of list) (m.get(key(h)) || m.set(key(h), []).get(key(h))).push(h);
+  const g = [...m].map(([k, items]) => ({ key: k, items, name: by === 'src' ? SOURCES[k].name : by === 'loc' ? LOC[k].name : k, under: by === 'src' ? GROUPS[SOURCES[k].group] : '' }));
+  const order = by === 'src' ? Object.keys(SOURCES) : by === 'loc' ? sure : null;
+  return g.sort((a, b) => (order ? order.indexOf(a.key) - order.indexOf(b.key) : b.items.length - a.items.length));
+}
+
+/** Known places become dots; the rest share one circle per area, as wide as the doubt. */
+export function spots(list) {
+  const dots = new Map(), areas = new Map();
+  for (const h of list) {
+    if (!h.lat) continue;
+    const exact = h.loc === 'building' || h.loc === 'pin', m = exact ? dots : areas, k = `${h.lat},${h.lng}`;
+    const s = m.get(k) || m.set(k, { key: k, lat: h.lat, lng: h.lng, r: h.wide || 700, loc: h.loc, name: h.loc === 'building' ? h.society : h.area?.split(', ')[0], ids: [] }).get(k);
+    s.ids.push(h.id);
+  }
+  return { dots: [...dots.values()], areas: [...areas.values()] };
+}
+export function ring(lat, lng, r, n = 40) {
+  const a = r / 110900, b = r / (111300 * Math.cos((lat * Math.PI) / 180));
+  return Array.from({ length: n + 1 }, (_, i) => { const t = (2 * Math.PI * (i % n)) / n; return [+(lng + b * Math.sin(t)).toFixed(5), +(lat + a * Math.cos(t)).toFixed(5)]; });
+}
+/** A pasted link becomes a listing. Only http(s) links; the place comes from a map link, "lat, lng" or an area we know. */
+export function ownFind(f, places, now = new Date()) {
+  let u;
+  try { u = new URL(f.url.trim()); } catch { return { error: 'Paste the full link, starting with https://' }; }
+  if (!/^https?:$/.test(u.protocol)) return { error: 'Paste the full link, starting with https://' };
+  const host = u.hostname.replace(/^www\./, ''), is = (d) => host === d || host.endsWith(`.${d}`);
+  const src = is('facebook.com') || is('fb.watch') || is('fb.com') ? 'fb' : is('instagram.com') ? 'ig' : is('youtube.com') || is('youtu.be') ? 'yt' : 'my';
+  const m = (f.at || '').match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{2,3}\.\d{3,})/), p = m ? [+m[1], +m[2]] : null;
+  if (p && !(p[0] > 29.5 && p[0] < 31 && p[1] > 77.3 && p[1] < 79)) return { error: 'That map point is not near Dehradun.' };
+  const gaj = +f.gaj || null, price = f.lakh ? Math.round(+f.lakh * 1e5) : null, a = places[f.area];
+  return { home: { id: `u${now.getTime()}`, src, mine: 1, kind: f.kind, deal: 'buy', price, plot: gaj ? gaj * 9 : null, rate: price && gaj && f.kind === 'plot' ? Math.round(price / gaj) : null, area: f.area || null, note: f.note || null, url: u.href, by: 'you', date: now.toISOString().slice(0, 10),
+    ...(p ? { loc: 'pin', lat: p[0], lng: p[1] } : a ? { loc: 'area', ...a } : { loc: 'none' }) } };
+}
+
+// ---------- the shortlist ----------
+const ramp = (v, from, to) => Math.max(0, Math.min(1, (v - from) / (to - from)));
+const view = (k) => (h) => { const e = h.ev.find((x) => x.k === k); return e ? [e.said ? 1 : 0.6, e.said ? `${SETTINGS[k].name}: the seller says so` : `${SETTINGS[k].name} likely: ${e.why}`] : h.around ? [0, `No sign of ${k === 'hills' ? 'a hill view' : 'a river'}`] : null; };
+/** Each priority gives [0 to 1, reason], or null when nobody can tell. */
+export const PRIORITIES = {
+  safe: { name: 'Safe, simple land', test: (h) => { if (!h.around) return null; const bad = [...h.prob.map((k) => CHECKS[k].name.toLowerCase()), ...(h.cases ? ['illegal plotting cases nearby'] : [])]; return bad.length ? [bad.length > 1 ? 0 : 0.25, `Land: ${bad.join(', ')}`] : [h.around.home == null ? 0.8 : 1, h.around.home == null ? 'No land problem found nearby, but no plan data' : 'No land problem found nearby']; } },
+  known: { name: 'Exact place known', test: (h) => [{ building: 1, pin: 0.8, named: 0.6, area: h.wide ? 0 : 0.2, none: 0 }[h.loc], { building: 'Society on the map', pin: 'Has the seller’s own pin', named: 'Society named', area: 'Only the area is known', none: 'No location' }[h.loc]] },
+  price: { name: 'Fair price', test: (h) => { if (!h.rate || !h.usual || h.kind !== 'plot') return null; const r = h.rate / h.usual, pc = Math.round(Math.abs(1 - r) * 100); return r < 0.5 ? [0, `${pc}% under the usual rate, too low to trust`] : [r <= 0.9 ? 1 : r <= 1.05 ? 0.7 : r <= 1.25 ? 0.3 : 0, pc <= 5 ? 'About the usual rate here' : `${pc}% ${r < 1 ? 'under' : 'over'} the usual rate here`]; } },
+  hills: { name: 'Hill view', test: view('hills') },
+  river: { name: 'River nearby', test: view('river') },
+  city: { name: 'Close to the city', test: (h, p) => (h.km == null ? null : [h.km <= p.km ? 1 : 0.45 * (1 - ramp(h.km, p.km, p.km * 2)), `${h.km} km from the centre`]) },
+  away: { name: 'Away from the city', test: (h) => (h.km == null ? null : [ramp(h.km, 7, 16), `${h.km} km from the centre`]) },
+  cool: { name: 'Higher and cooler', test: (h) => (h.around ? [ramp(h.around.elev, 650, 1000), `${h.around.elev.toLocaleString('en-IN')} m high`] : null) },
+  owner: { name: 'Direct from owner', test: (h) => (h.by ? [h.by === 'owner' ? 1 : 0, h.by === 'owner' ? 'Owner is selling' : `Seller is ${h.by === 'agent' || h.by === 'you' ? `${h.by === 'agent' ? 'an agent' : 'not recorded'}` : `a ${h.by}`}`] : null) },
+  fresh: { name: 'Posted recently', test: (h, p, now) => { if (!h.date) return null; const d = Math.max(0, Math.round((now - new Date(h.date)) / 864e5)); return [1 - ramp(d, 15, 60), d < 2 ? 'Posted in the last two days' : `Posted ${d} days ago`]; } },
+};
+export const PREFS = { weight: { safe: 2, known: 2, price: 1, fresh: 1 }, km: 10, size: 20 };   // 1 = nice to have, 2 = important, 3 = must have
+const UNKNOWN = 0.3;   // not knowing is worse than an average answer, better than a bad one
+
+/** The best homes for these priorities, best first, each with its reasons. No more than three from one area, two from one society. */
+export function shortlist(list, prefs, now = Date.now()) {
+  const asked = Object.entries(prefs.weight).filter(([k, w]) => w > 0 && PRIORITIES[k]), out = [];
+  for (const h of list) {
+    if (h.loc === 'none' || h.odd || (!h.price && !h.rate)) continue;
+    let sum = 0, of = 0, ok = true; const good = [], bad = [], unknown = [];
+    for (const [k, w] of asked) {
+      const r = PRIORITIES[k].test(h, prefs, now), v = r ? r[0] : UNKNOWN;
+      if (w === 3 && !(r && v >= 0.5)) { ok = false; break; }
+      sum += v * w; of += w;
+      if (!r) unknown.push(PRIORITIES[k].name); else (v >= 0.5 ? good : bad).push(r[1]);
+    }
+    if (ok) out.push({ h, score: Math.round((100 * sum) / (of || 1)), good, bad, unknown });
+  }
+  out.sort((a, b) => b.score - a.score || a.h.ask.length - b.h.ask.length || (b.h.date || '').localeCompare(a.h.date || ''));
+  const per = new Map(), pick = [];
+  for (const x of out) {
+    const a = x.h.area?.split(', ')[0] || '', n = per.get(a) || 0;
+    const s = x.h.society && `@${x.h.society.toLowerCase()}`, m = per.get(s) || 0;
+    if (n >= 3 || (s && m >= 2)) continue;
+    per.set(a, n + 1); if (s) per.set(s, m + 1);
+    pick.push(x);
+    if (pick.length >= prefs.size) break;
+  }
+  return { pick, fit: out.length };
+}
