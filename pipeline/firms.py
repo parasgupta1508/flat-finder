@@ -1,6 +1,6 @@
 """One list of everyone who sells: YouTube dealers, agents, builders and property firms.
 
-  python firms.py C:/Projects/House/dealers      run after dealers.py, directory_crawl.py, rera_projects.py and firm_sites.py
+  python firms.py C:/Projects/House/dealers      run after grotal.py, guess_sites.py, dealers.py, directory_crawl.py, rera_projects.py and firm_sites.py
 
 Adds `firms` to the PRIVATE contacts.json. Two entries become one only when the phone or the exact name matches, and two YouTube channels are never joined.
 A builder's properties are the ones listed in its projects. Owners are never included.
@@ -10,6 +10,11 @@ from pathlib import Path
 
 HERE = Path(__file__).parent; WEB = HERE.parent / "web/public/data"
 rd = lambda p: json.loads(Path(p).read_text(encoding="utf-8"))
+AWAY = re.compile(r"(?i)rishikesh|mussoorie|haridwar(?!\s*(?:road|bypass|by|-dehradun|rd))|tapovan(?! enclave)|muni ki reti|narendra ?nagar|dhanaulti|biharigarh|also deals in dehradun")
+OFFICE_AWAY = re.compile(r"(?i)(?:rishikesh|mussoorie)(?!\s*(?:road|rd|diversion))")
+TRADE = re.compile(r"(?i)propert|estate|realt|realit|build|construct|develop|promot|infra|associat|homes|villas|investor|plots")
+ONE_OF_A_KIND = {"devagrabuilders", "ifirealty", "investorsclinic", "pacificdevelopmentcorp"}   # names no other local firm has
+NOT_TRADE = re.compile(r"(?i)pest|water|interior|decor|architect|security|insurance|finance corp|flower|^property dealer$|^property solutions$")
 REGION = re.compile(r"(?i)dehradun|mussoorie|rishikesh|doiwala|vikas ?nagar|selaqui|sahaspur|herbertpur|raiwala")
 GENERIC = {"", "property", "dehradunproperty", "realestate", "propertydealer", "doonproperty", "properties", "dkestate", "doonrealestate", "builder"}
 PERSON = re.compile(r"(?i)^(mr|mrs|ms|shri|smt|capt|col|dr)\b\.?")
@@ -32,6 +37,25 @@ def tidy(s):
     return re.sub(r"\b(Llp|Uk|Ups|Mdda|Gtm|Dk|Nk|Sk|Ds)\b", lambda m: m[0].upper(), s.title()) if s.isupper() or s.islower() else s
 
 
+def is_away(h):
+    """A property in Rishikesh, Mussoorie or beyond, not in Dehradun and its valley."""
+    a = h.get("area") or ""
+    return h.get("city") in ("Rishikesh", "Mussoorie") or bool(AWAY.search(re.sub(r"(?i)mussoorie (road|diversion)", "", a))) or bool(h.get("lat") and (h["lat"] < 30.155 and h["lng"] > 78.2 or h["lat"] > 30.44 and h["lng"] > 77.98))
+
+
+def in_dehradun(r, hs):
+    """Kept when at least one property is in Dehradun; with no property, when the office is not in another town."""
+    if hs: return not all(is_away(h) for h in hs)
+    if re.search(r"(?i)\b(noida|haridwar|rishikesh|mussoorie|roorkee)\b", r.get("name") or "") and not r.get("addr"): return False
+    return not AWAY.search(re.sub(r"(?i)(mussoorie|haridwar|rishikesh)[ -]*(road|diversion|bypass|dehradun)", "", r.get("place") or "")) and not OFFICE_AWAY.search(r.get("addr") or "")
+
+
+def same_place(g, words):
+    """Is a directory address in one of the localities a firm works in? Stops one Sharma Properties getting another's number."""
+    a = re.sub(r"[^a-z0-9 ]", " ", g["address"].lower())
+    return any(w in a for w in words if len(w) >= 5 and w not in ("dehradun", "uttarakhand", "bypass", "colony", "vihar", "enclave", "nagar", "chowk", "haridwar", "village", "phase"))
+
+
 def join(entries):
     """Merge entries (first wins the name). Each: name, kind, phones, ids, proj, web, page, yt, reg, year, addr, lat, lng, place."""
     share = collections.defaultdict(set)
@@ -39,14 +63,15 @@ def join(entries):
         for p in e["phones"]: share[p].add(key(e["name"]) or e["name"])
     rows, by_name, by_phone = [], {}, {}
     for e in entries:
-        k = key(e["name"]); hit = by_name.get(k) if k else None
+        k = "" if e.get("alone") else key(e["name"]); hit = by_name.get(k) if k else None
         if hit is None: hit = next((by_phone[p] for p in e["phones"] if p in by_phone and len(share[p]) <= 3), None)   # a number many firms give is a consultant's
         if hit is not None and by_name.get(k) != hit and "builder" in rows[hit]["kinds"] and e["kind"] == "builder" and first(e["name"]) != first(rows[hit]["name"]): hit = None   # two builders with one phone: often the same consultant
         if hit is not None and e.get("yt") and rows[hit].get("yt"): hit = None
         if hit is None:
-            rows.append({"name": e["name"], "kinds": [], "phones": [], "ids": [], "proj": [], "also": []}); hit = len(rows) - 1
+            rows.append({"name": e["name"], "kinds": [], "phones": [], "via": [], "ids": [], "proj": [], "also": []}); hit = len(rows) - 1
         r = rows[hit]
         if key(e["name"]) != key(r["name"]) and e["name"] not in r["also"]: r["also"].append(e["name"])
+        r["via"] += [e.get("via", {}).get(p) or "" for p in dict.fromkeys(e["phones"]) if p not in r["phones"]]
         for f, v in (("kinds", [e["kind"]]), ("phones", e["phones"]), ("ids", e.get("ids") or []), ("proj", e.get("proj") or [])): r[f] += [x for x in v if x not in r[f]]
         for f in ("yt", "web", "page", "reg", "year", "addr", "lat", "lng", "place"):
             if e.get(f) and not r.get(f): r[f] = e[f]
@@ -61,9 +86,10 @@ def main():
     for i, p in extra["video"].items(): book["video"].setdefault(i, p)
     bare = lambda s: re.sub(r"[^0-9a-zऀ-ॿ]", "", s.lower()); E = []
     sites = {}
-    for s in rd(HERE / "cache/firm_sites.json"):
+    named = lambda s: not re.search(r"vikastraders|//(www\.)?propertyindehradun\.com|buildwellarchitects|sondhienterprises", s["site"]) and key(s["name"]) and (key(s["name"])[:9] in re.sub(r"[^a-z0-9]", "", (s["title"] + s["url"]).lower()))
+    for s in rd(HERE / "cache/firm_sites.json") + [s for s in rd(HERE / "cache/guess_sites.json") if "err" not in s and s["dehradun"] >= 3 and named(s)]:
         if "err" in s or not s.get("dehradun"): continue
-        sites.setdefault(key(s["name"]) or s["name"], {"web": s["url"], "phones": [p for p in [*s["tel"], *s["text"]] if len(set(p)) > 3 and p not in ("9876543210",) and not p.endswith(("00000652", "00000662", "0000025", "0000273"))][:2], "name": s["name"]})
+        sites.setdefault(key(s["name"]) or s["name"], {"web": s["url"], "phones": [p for p in dict.fromkeys([*s["tel"], *s["text"]]) if len(set(p)) > 3 and p not in ("9876543210",) and not p.endswith(("00000652", "00000662", "0000025", "0000273", "0000564", "00000003"))][:2], "name": s["name"]})
     site = lambda n: sites.get(key(n) or n, {})
     names = [d["name"] for d in yt] + [n for n in extra["urls"]]
     for n in names:
@@ -102,6 +128,23 @@ def main():
     for s in sites.values(): E.append({"name": s["name"], "kind": "builder" if re.search(r"(?i)develop|build|construct", s["name"]) else "agent", "phones": s["phones"], "web": s["web"]})
     for o in book["offices"]:
         if o["kind"] == "rera": E.append({"name": tidy(o["name"]), "kind": "agent", "phones": [o["phone"]] if o["phone"] else [], "reg": o.get("reg"), "year": o.get("year"), "addr": o["address"], "lat": o.get("lat"), "lng": o.get("lng")})
+    # where each number was read
+    for e in E: e["via"] = {p: "RERA register" if e.get("reg") else "their website" if e.get("web") else "their YouTube channel" for p in e["phones"]}
+    for e in E:
+        for p in sites.get(key(e["name"]) or e["name"], {}).get("phones", []):
+            if p in e["via"]: e["via"][p] = "their website"
+    # numbers read by hand from a firm's own channel, own listing or own project's registration
+    todo = {key(n) or n: v for n, v in extra.get("firm_phones", {}).items()}
+    for e in E:
+        v = todo.pop(key(e["name"]) or e["name"], None)
+        if v: e["phones"] = list(dict.fromkeys([*v["p"], *e["phones"]])); e["via"].update({p: v["via"] for p in v["p"]})
+    if todo: print("no firm for", list(todo))
+    # an open directory: joined to a firm only when the locality agrees too
+    words = collections.defaultdict(set); byid = {h["id"]: h for h in items}
+    for e in E: words[key(e["name"])] |= set(re.findall(r"[a-z0-9]+", " ".join([e.get("place") or "", e.get("addr") or "", *[byid[i].get("area") or "" for i in e.get("ids") or [] if i in byid]]).lower()))
+    for g in rd(HERE / "cache/grotal.json"):
+        if g["phones"] and TRADE.search(g["name"]) and not NOT_TRADE.search(g["name"]):
+            k = key(g["name"]); E.append({"name": tidy(g["name"]), "kind": "builder" if g["cat"] in ("Builders", "Real-Estate-Developers") else "agent", "phones": g["phones"][:2], "via": {p: "Grotal directory, can be old" for p in g["phones"]}, "addr": tidy(re.sub(r"\s*,?\s*Pin Co?do?e[^,]*", "", g["address"])), "alone": k in words and k not in ONE_OF_A_KIND and not same_place(g, words[k])})
     E.sort(key=lambda e: 0 if e.get("yt") else 1)
     rows = join(E)
     soc = collections.defaultdict(list)
@@ -112,6 +155,11 @@ def main():
             seen = set(); r["proj"] = [p for p in r["proj"] if not ((project_key(p) or p) in seen or seen.add(project_key(p) or p))]
             r["pids"] = [i for p in r["proj"] if project_key(p) for i in soc.get(project_key(p), []) if i not in r["ids"]]   # in its projects, but listed by someone else
     urls = {**{d["name"]: d["url"] for d in yt}, **extra["urls"]}; out = []
+    ytids = collections.defaultdict(list)
+    for h in items:
+        if h["src"] == "yt" and h.get("dealer"): ytids[h["dealer"]].append(h["id"])
+    all_n = len(rows); gone = [r["name"] for r in rows if not in_dehradun(r, [byid[i] for i in [*ytids.get(r.get("yt"), []), *r["ids"], *r.get("pids", [])] if i in byid])]
+    rows = [r for r in rows if r["name"] not in set(gone)]; print("outside Dehradun, left out:", all_n - len(rows), gone[:12])
     for r in rows:
         if r.get("yt"): r["ch"] = urls[r["yt"]]
         out.append({k: v for k, v in r.items() if v not in (None, [], "")})

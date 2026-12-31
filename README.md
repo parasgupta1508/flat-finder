@@ -41,7 +41,7 @@ Click any spot for its land report. It is a first check, not legal advice.
 - **Outlines** (`pipeline/societies.py`): from OpenStreetMap where drawn; else worked out from the lanes behind one entrance; else a dashed circle of the stated acres. An outline is dropped when it differs from the stated size by more than 1.6 times, is shared by two societies, is too big for one, or leaves the society's own point outside. "Closed" means a mapped gate or adverts that say gated (`pipeline/gated.py`); "probably closed" means one way in on the street map, or security listed by the portal.
 - **Health check** (`web/src/finder/health.js`): press any spot, society or property for a score out of 10, good and bad points and what is not known. River, forest or a no-homes land plan caps the score. The weights follow the buyer (`BUYERS`: everyone, family, couple or retired, investor, rent it out, weekend home); a check that does not matter to that buyer is left out, not scored low. It is our estimate, not a valuation.
 - **Dealers** (`pipeline/dealers.py`) writes names and areas to the public data, and phone numbers, offices and RERA agents to a private `contacts.json` outside this repo. `npm run build` never contains it; `npm run build:mine` adds it. The live page is published with the numbers, with the dealers' agreement as confirmed by the owner. The file itself stays out of this branch.
-  `pipeline/firms.py` then joins them with RERA promoters (`rera_projects.py`), the RealEstateIndia directory (`directory_crawl.py`), Magicbricks agents and firms' own websites (`firm_sites.py`, `data/firm-sites.json`) into one list in the same private file. Two entries join only on the same phone or exact name. Numbers found by hand go in `extra_phones.json` beside it. Run it after every `dealers.py`.
+  `pipeline/firms.py` then joins them with RERA promoters (`rera_projects.py`), the RealEstateIndia directory (`directory_crawl.py`), Magicbricks agents and firms' own websites (`firm_sites.py`, `data/firm-sites.json`) into one list in the same private file. `guess_sites.py` finds firms' own websites by name and `grotal.py` reads an open directory. Only firms with an office or a property in Dehradun and its valley are kept, and each number keeps its source (`via`). Two entries join only on the same phone or exact name. Numbers found by hand go in `extra_phones.json` beside it. Run it after every `dealers.py`.
 
 - **Land plan** answers one question: is this land allowed for a home, a shop, a farm or industry? Green is allowed, red is not. Each of the six land uses can also be shown alone.
 - **Layers** is one flat list, each with its source.
@@ -70,7 +70,7 @@ uv run --with pymupdf --with numpy --with pyproj python approved.py fetch     # 
 python gated.py                                                   # after the Magicbricks pages
 uv run --with shapely --with networkx python societies.py fetch   # after approved.py
 python dealers.py <dealers> fetch                                 # after build_finder.py
-python rera_projects.py fetch && python directory_crawl.py && python firm_sites.py && python firms.py <dealers>
+python rera_projects.py fetch && python directory_crawl.py && python firm_sites.py && python grotal.py && python guess_sites.py <dealers> && python firms.py <dealers>
 ```
 
 ## Refresh the Dehradun data and publish

@@ -29,3 +29,21 @@ def test_only_the_promoters_own_number_is_read():
     page = "<p>Promoter Details</p><td>ACME</td><td>acme[at]gmail[dot]com</td><td>9000000001</td><p>Project Chairman Details</p><td>A B</td><td>9000000002</td>"
     assert r.promoter(page) == ("9000000001", "acme@gmail.com")
     assert r.promoter(page.replace("9000000001", "")) == (None, "acme@gmail.com")
+
+
+def test_each_number_keeps_its_source_and_doubtful_ones_stay_apart():
+    a = e("Doon Homes", phones=["9000000001"], via={"9000000001": "their website"})
+    rows = f.join([a, e("Doon Homes", phones=["9000000001", "9000000002"], via={"9000000002": "RERA register"}), e("Doon Homes", phones=["9000000003"], alone=True)])
+    assert len(rows) == 2 and rows[0]["phones"] == ["9000000001", "9000000002"] and rows[0]["via"] == ["their website", "RERA register"]
+
+
+def test_only_dehradun_firms_are_kept():
+    dun, rishikesh, vikas = {"area": "Mussoorie Road", "lat": 30.38, "lng": 78.07}, {"area": "Tapovan", "lat": 30.13, "lng": 78.32}, {"area": "Vikasnagar", "lat": 30.47, "lng": 77.77}
+    assert f.in_dehradun({}, [dun, rishikesh]) and f.in_dehradun({}, [vikas]) and not f.in_dehradun({}, [rishikesh])
+    assert f.in_dehradun({"place": "Haridwar Road"}, []) and f.in_dehradun({"addr": "Mussoorie Road, Dehradun"}, [])
+    assert not f.in_dehradun({"place": "Sector 63 Noida (also deals in Dehradun)"}, []) and not f.in_dehradun({"addr": "Shyampur, Rishikesh, Dehradun"}, [])
+
+
+def test_directory_number_needs_the_same_locality():
+    g = {"address": "Kargi Chowk, Haridwar Bypass, Dehradun"}
+    assert f.same_place(g, {"kargi"}) and not f.same_place(g, {"rajpur", "bypass", "dehradun"})
